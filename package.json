@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Autonomous AI agents for the work in your Slack, Jira and calls: they pick it up, build, test and bring you only the decisions",
+  "description": "The first IDE for autonomous development with AI agents. You set up the process, plan and decide; agents do the rest. Open source, rebuilt from its own chat.",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "DEV=1 node --watch-path=server server/index.ts",

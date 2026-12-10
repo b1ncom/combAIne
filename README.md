@@ -5,8 +5,13 @@
 <h1 align="center">CombAIne</h1>
 
 <p align="center">
-  Agents pick up your work from Slack, Jira and calls, do it, check it,<br>
-  and come to you when a decision is yours.
+  <b>The first IDE for autonomous development with AI agents.</b>
+</p>
+
+<p align="center">
+  You set up the process, plan and make the decisions.<br>
+  AI agents do the rest of the work, the part that does not need you.<br>
+  Open source. You rebuild it for yourself while you work in it.
 </p>
 
 <p align="center"><a href="README.ru.md">Русская версия</a></p>
@@ -15,9 +20,15 @@
 
 ## What it does
 
-CombAIne reads Slack, Jira and your meeting notes and picks out the work addressed to you. Agents do that work in your repositories. The app runs the build and the tests after them.
+A code editor is built around the file you type in. CombAIne is built around the work agents do while you are busy with something else.
 
-You stop reading threads to find tasks, starting agents by hand and checking whether the build survived. With a pipeline turned on, a task reaches you twice: once to approve the plan and once to review the result. The plan screen lists those tasks first, in a group called **Needs me**.
+It reads Slack, Jira and your meeting notes and picks out the work addressed to you. Agents do that work in your repositories, and the app runs the build and the tests after them. You stop reading threads to find tasks, starting agents by hand and checking whether the build survived.
+
+Your part is three things:
+
+- **Set up the process.** You draw a pipeline: which agent grooms a ticket, which one writes the code, which one verifies, and where the task stops for you.
+- **Plan.** An agent proposes a plan for a big task. You discuss it and approve it.
+- **Decide.** The plan screen lists the tasks that wait for you first, in a group called **Needs me**. With a pipeline turned on, a task reaches you twice: once for the plan and once for the result.
 
 A task goes like this:
 
