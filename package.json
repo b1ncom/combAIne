@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Desktop workbench for AI coding agents: tasks arrive from Slack, Jira and meetings, agents work through them in git worktrees, you review the result",
+  "description": "Autonomous AI agents for the work in your Slack, Jira and calls: they pick it up, build, test and bring you only the decisions",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "DEV=1 node --watch-path=server server/index.ts",

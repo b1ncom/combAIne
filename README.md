@@ -5,8 +5,8 @@
 <h1 align="center">CombAIne</h1>
 
 <p align="center">
-  A desktop workbench where tasks arrive from Slack, Jira and meetings,<br>
-  AI coding agents work through them, and you review what they did.
+  Agents take your work from Slack, Jira and calls and carry it to the end.<br>
+  You get the decisions.
 </p>
 
 <p align="center"><a href="README.ru.md">Русская версия</a></p>
@@ -15,7 +15,9 @@
 
 ## What it does
 
-You have a queue of work scattered over Slack threads, Jira tickets and things you promised in meetings. CombAIne collects it into one inbox. You accept a task, an agent takes it into its own git worktree, and the task comes back to you with an answer and a diff.
+Count the hours you spend on operations: reading threads, turning them into tasks, starting an agent, checking that the build still passes, remembering who promised what on a call. CombAIne takes those hours. It reads Slack, Jira and your meeting notes, picks out the work that is yours, and runs it through agents without you.
+
+With a pipeline turned on you see a task twice: when the plan needs your yes, and when the result is ready. The plan screen opens on a group called **Needs me**. Everything outside it is moving on its own.
 
 A task goes like this:
 
@@ -86,14 +88,9 @@ Everything lives in `~/.combaine`: tasks, settings, the knowledge base, agent wo
 
 Agents have the access you give them. By default an agent only plans; editing files and running commands without confirmation are settings you turn on per agent. Pushing, deploying and writing to Slack or Jira happen only when you ask for it in the task.
 
-## Where it stands
+## Requirements today
 
-This is a young project that one person uses every day. What works today is described above. What does not:
-
-- macOS only.
-- Agents run through Claude Code only. Other models work if their endpoint speaks the Anthropic API.
-- Setup is manual: there is no first-run guide.
-- The interface is in English and Russian. The prompts the app sends to models are written in Russian; in English mode the models are told to answer in English.
+macOS and Claude Code. Models from other vendors connect through any endpoint that speaks the Anthropic API.
 
 ## Roadmap
 
@@ -115,7 +112,7 @@ Checked in December 2026. Each of these tools runs coding agents in separate git
 | [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) | a card you write on a board | Claude Code, Codex, Gemini CLI, Qwen Code and more | `npx` | Apache-2.0 |
 | [Claude Squad](https://github.com/smtg-ai/claude-squad) | a terminal session you start | Claude Code, Codex, Aider, Gemini | tmux | AGPL-3.0 |
 
-Take CombAIne if your work starts in Slack and Jira and you want the app to run the build and tests, keep agents away from test files, and pass a task between agents and you by rules. Take one of the others if you need Codex or Gemini today, or you work on Linux.
+The other three give you a place to run agents. CombAIne finds the work, runs it and checks it, and spends your attention on decisions.
 
 ## FAQ
 
