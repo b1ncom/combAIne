@@ -5,8 +5,8 @@
 <h1 align="center">CombAIne</h1>
 
 <p align="center">
-  Agents take your work from Slack, Jira and calls and carry it to the end.<br>
-  You get the decisions.
+  Agents pick up your work from Slack, Jira and calls, do it, check it,<br>
+  and come to you when a decision is yours.
 </p>
 
 <p align="center"><a href="README.ru.md">Русская версия</a></p>
@@ -15,57 +15,55 @@
 
 ## What it does
 
-Count the hours you spend on operations: reading threads, turning them into tasks, starting an agent, checking that the build still passes, remembering who promised what on a call. CombAIne takes those hours. It reads Slack, Jira and your meeting notes, picks out the work that is yours, and runs it through agents without you.
+CombAIne reads Slack, Jira and your meeting notes and picks out the work addressed to you. Agents do that work in your repositories. The app runs the build and the tests after them.
 
-With a pipeline turned on you see a task twice: when the plan needs your yes, and when the result is ready. The plan screen opens on a group called **Needs me**. Everything outside it is moving on its own.
+You stop reading threads to find tasks, starting agents by hand and checking whether the build survived. With a pipeline turned on, a task reaches you twice: once to approve the plan and once to review the result. The plan screen lists those tasks first, in a group called **Needs me**.
 
 A task goes like this:
 
-1. **It arrives.** A collector reads Slack or Jira every N minutes and keeps only what is addressed to you. "FYI" mentions and questions to somebody else are dropped.
-2. **An agent picks it up.** It finds the repository, creates a branch in a separate worktree and works there. Your checkout is never touched.
-3. **The app checks the work.** After the agent stops, CombAIne runs the project's build and tests itself. If they fail, the output goes back to the agent, twice at most. Then it is your turn.
-4. **You review.** Read the answer in the task chat, open the code, accept or reject each change, and reply in plain text. "Looks good, go on" moves the task forward.
+1. **It arrives.** A collector reads Slack or Jira every N minutes and keeps the messages addressed to you. It drops "FYI" mentions and questions to other people.
+2. **An agent picks it up.** It finds the repository, creates a branch in a separate worktree and works there. It leaves your checkout alone.
+3. **The app checks the work.** When the agent stops, CombAIne runs the project's build and tests. If they fail, the agent gets the output and fixes the code, twice at most.
+4. **You review.** You read the answer in the task chat, open the code, accept or reject each change and reply in plain text. "Looks good, go on" sends the task to the next step.
 
 ![Plan: inbox, queue, tasks on hold and tasks waiting for you](docs/plan.png)
 
 ## The task chat
 
-Every task is one conversation: the plan, your decisions, each agent's answer, the check results. Only answers are shown; the tool calls are folded under "Work log".
+Each task has one conversation: the plan, your decisions, each agent's answer, the check results. You see the answers. The app folds the tool calls under "Work log".
 
 ![A task chat with the agent's answer](docs/work.png)
 
 ## Code review
 
-The code screen opens the whole project. The agent's changes sit inline over the old code: accept one, reject one, or select lines and discuss them with the agent. Go to definition and search across files work. You can edit the files yourself.
+The code screen opens the whole project and lays the agent's changes over the old code. You accept a change, reject it, or select lines and ask the agent about them. Go to definition and search across files work, and you can edit any file yourself.
 
 ![Inline changes with accept and reject](docs/code.png)
 
 ## Pipelines
 
-A pipeline says who does what and who gets the task next. Steps are agents, a dispatcher that routes by rules written in plain language, or you. A typical one: Jira ticket → an architect grooms it → you discuss the plan → a developer does it part by part, one commit per part → you look at the code → a second agent verifies → ready for review.
+A pipeline says who does what and who gets the task next. A step is an agent, a dispatcher that routes by rules you write in plain language, or you. An example: Jira ticket → an architect grooms it → you discuss the plan → a developer does it part by part, one commit per part → you look at the code → a second agent verifies → the task waits for your review.
 
 ![The pipeline editor](docs/pipeline.png)
 
-Things that make unattended work less scary:
+Three things let you leave agents alone:
 
-- **Tests are protected.** An agent without the "writes tests" permission cannot change test files: such edits are reverted. If a test is outdated, the agent says so and a tester agent takes over.
-- **A state file per task.** Plan, parts, your decisions and each agent's notes live in `~/.combaine/state/<task>/STATE.md`, outside the repository. The next agent starts from it instead of from nothing.
-- **On hold.** Write "let's wait until Tom confirms the volume" in the task. CombAIne watches the thread and brings the task back when it happens, or on the date you named.
+- **Agents cannot rewrite tests to make them pass.** CombAIne reverts test edits from any agent without the "writes tests" permission. If a test is outdated, the agent says so and a tester agent takes the task.
+- **Each task has a state file.** The plan, the parts, your decisions and each agent's notes live in `~/.combaine/state/<task>/STATE.md`, outside the repository. The next agent reads it and continues from there.
+- **A task can wait.** Write "let's wait until Tom confirms the volume" in the task. CombAIne watches the thread and brings the task back when Tom answers, or on the date you named.
 
 ## Change it from the chat
 
-All of CombAIne is open source under MIT, and the app can rebuild itself. The **Chat** tab talks to an agent that sees the whole system and has the source code in front of it.
+CombAIne is open source under MIT. The **Chat** tab talks to an agent that sees the state of the app and can edit its source code.
 
 - **A new agent.** Write "add an agent that reviews SQL migrations, Opus, read-only". It appears in the list with a prompt and access settings.
 - **A new pipeline or source.** Describe who gets which tasks and in what order. The chat agent builds the pipeline and turns it on.
-- **A change in the app.** Ask for a button, a column, a different rule for the inbox. The agent edits the source, type-checks it, boots a trial copy on your data, builds a new version and restarts into it. Every version is saved, and Settings → Versions takes you back in one click.
+- **A change in the app.** Ask for a button, a column, a different rule for the inbox. The agent edits the source, type-checks it, boots a trial copy on your data, builds a new version and restarts into it. CombAIne keeps every version, and Settings → Versions takes you back.
 - **A missing integration.** Ask for a plugin. The agent starts from [`plugins/example`](plugins/example) and writes the manifest, the server code and the tab.
-
-You shape the tool with prompts while you work in it.
 
 ## Install
 
-You need macOS, Node.js 22.18 or newer, and [Claude Code](https://claude.com/claude-code) signed in. Agents run through it, and they use the connectors you set up there (`/mcp`).
+You need macOS, Node.js 22.18 or newer, and [Claude Code](https://claude.com/claude-code) signed in. Agents run through it and use the connectors you set up there (`/mcp`). Models from other vendors connect through any endpoint that speaks the Anthropic API.
 
 ```sh
 git clone https://github.com/b1ncom/combAIne.git
@@ -74,7 +72,7 @@ npm install
 npm run package -- --install
 ```
 
-CombAIne appears in Applications. The app is a shell around this folder, so keep the folder where it is; if you move it, run the last command again.
+CombAIne appears in Applications. The app is a shell around this folder, so keep the folder in place. If you move it, run the last command again.
 
 To run without installing:
 
@@ -95,13 +93,9 @@ There is an example in [`plugins/example`](plugins/example) and the full format 
 
 ## Your data
 
-Everything lives in `~/.combaine`: tasks, settings, the knowledge base, agent worktrees, saved versions of the app. Keys for custom models and the calendar address stay there and are never returned to the interface.
+CombAIne keeps everything in `~/.combaine`: tasks, settings, the knowledge base, agent worktrees, saved versions of the app. Keys for custom models and the calendar address stay there, and the app never sends them to the interface.
 
-Agents have the access you give them. By default an agent only plans; editing files and running commands without confirmation are settings you turn on per agent. Pushing, deploying and writing to Slack or Jira happen only when you ask for it in the task.
-
-## Requirements today
-
-macOS and Claude Code. Models from other vendors connect through any endpoint that speaks the Anthropic API.
+You decide what each agent may do. A new agent plans and changes nothing. You turn on file edits and commands without confirmation per agent. An agent pushes, deploys or writes to Slack and Jira when you ask for that in the task.
 
 ## Roadmap
 
@@ -123,15 +117,15 @@ Checked in December 2026. Each of these tools runs coding agents in separate git
 | [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) | a card you write on a board | Claude Code, Codex, Gemini CLI, Qwen Code and more | `npx` | Apache-2.0 |
 | [Claude Squad](https://github.com/smtg-ai/claude-squad) | a terminal session you start | Claude Code, Codex, Aider, Gemini | tmux | AGPL-3.0 |
 
-The other three give you a place to run agents. CombAIne finds the work, runs it and checks it, and spends your attention on decisions.
+Conductor, Vibe Kanban and Claude Squad run the task you hand them. CombAIne also finds the task, checks the result and decides whether it needs you.
 
 ## FAQ
 
 **How is it different from Claude Code in a terminal?**
-Claude Code runs one conversation. CombAIne sits on top of it: it collects tasks, queues them, gives each one a branch and a worktree, runs your build and tests after the agent, and shows the changes for review. You talk to agents per task instead of per terminal tab.
+Claude Code runs one conversation. CombAIne runs on top of it: it collects tasks, queues them, gives each one a branch and a worktree, runs your build and tests after the agent, and shows you the changes. You talk to agents task by task.
 
 **Which agents and models does it support?**
-Today agents run through Claude Code. In Settings → Models you can add any endpoint that speaks the Anthropic API and assign it to an agent, which covers self-hosted models and the providers that publish such an endpoint. Codex and other runtimes are on the roadmap.
+Agents run through Claude Code. In Settings → Models you add any endpoint that speaks the Anthropic API and assign it to an agent. That covers self-hosted models and the vendors that publish such an endpoint. Codex and other runtimes are on the roadmap.
 
 **Does my code leave my machine?**
 CombAIne has no server of its own and sends no telemetry. It runs on localhost and keeps data in `~/.combaine`. Your code goes where your agent runtime sends it: to Anthropic through Claude Code, or to the endpoint you configured.
