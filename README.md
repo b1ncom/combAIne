@@ -6,7 +6,7 @@
 
 <p align="center">
   A desktop workbench where tasks arrive from Slack, Jira and meetings,<br>
-  Claude Code agents work through them, and you review what they did.
+  AI coding agents work through them, and you review what they did.
 </p>
 
 <p align="center"><a href="README.ru.md">Русская версия</a></p>
@@ -89,18 +89,42 @@ Agents have the access you give them. By default an agent only plans; editing fi
 This is a young project that one person uses every day. What works today is described above. What does not:
 
 - macOS only.
-- Claude Code is the only agent runtime.
+- Agents run through Claude Code only. Other models work if their endpoint speaks the Anthropic API.
 - Setup is manual: there is no first-run guide.
 - The interface is in English and Russian. The prompts the app sends to models are written in Russian; in English mode the models are told to answer in English.
 
 ## Roadmap
 
 - **Onboarding.** A first-run guide: find Claude Code, pick connectors, add a repository, try one task.
-- **Codex support.** A second agent runtime next to Claude Code, selectable per agent.
+- **More agent runtimes.** Codex first, then the CLI agents built around Qwen, Kimi, GLM and DeepSeek. You pick the runtime per agent.
 - **Linux and Windows builds.**
 - **Scheduled runs.** Give routine work (dependency updates, cleanup) to a pipeline at night and review the merge requests in the morning.
 - **Pipeline steps from plugins.**
 - **Prompts in English** as the source language.
+
+## FAQ
+
+**How is it different from Claude Code in a terminal?**
+Claude Code runs one conversation. CombAIne sits on top of it: it collects tasks, queues them, gives each one a branch and a worktree, runs your build and tests after the agent, and shows the changes for review. You talk to agents per task instead of per terminal tab.
+
+**Which agents and models does it support?**
+Today agents run through Claude Code. In Settings → Models you can add any endpoint that speaks the Anthropic API and assign it to an agent, which covers self-hosted models and the providers that publish such an endpoint. Codex and other runtimes are on the roadmap.
+
+**Does my code leave my machine?**
+CombAIne has no server of its own and sends no telemetry. It runs on localhost and keeps data in `~/.combaine`. Your code goes where your agent runtime sends it: to Anthropic through Claude Code, or to the endpoint you configured.
+
+**Do I need Slack or Jira?**
+No. You can add tasks by hand and never turn a source on.
+
+**What does it cost?**
+The app is free. Agent runs are billed by your Claude Code plan or API key, and every run shows its cost in the task chat.
+
+**Does it work on Linux or Windows?**
+Not yet. Both are on the roadmap.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Roadmap items are open as issues.
 
 ## License
 
