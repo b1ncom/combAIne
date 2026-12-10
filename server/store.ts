@@ -115,7 +115,7 @@ export type Collector = {
   /** модель сборщика: Claude (haiku|sonnet|opus) или своя (custom:<id>), по умолчанию sonnet */
   model?: string
  name: string; enabled: boolean; everyMin: number; prompt: string; connectors: Connectors; allowedTools?: string }
-export type Agent = { id: string; name: string; about: string; prompt: string; model: string; autonomy: Autonomy; types: TaskType[]; connectors: Connectors; /** может писать и менять тесты; у остальных правки тестов откатываются */ tests?: boolean; /** добавлен плагином с этим id */ plugin?: string }
+export type Agent = { id: string; name: string; about: string; prompt: string; model: string; autonomy: Autonomy; types: TaskType[]; connectors: Connectors; /** управляет браузером Chrome владельца через расширение Claude in Chrome */ browser?: boolean; /** может писать и менять тесты; у остальных правки тестов откатываются */ tests?: boolean; /** добавлен плагином с этим id */ plugin?: string }
 
 export const toolList = (c: Connectors = {}) =>
   Object.entries(c).flatMap(([server, v]) => (v === 'all' ? [`mcp__${server}`] : v.map((t) => `mcp__${server}__${t}`)))

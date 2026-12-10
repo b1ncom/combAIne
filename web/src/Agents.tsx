@@ -174,6 +174,7 @@ export function Agents({ state }: { state: State }) {
                 </select>
               </label>
               <label>{tr('Пишет тесты')}<input type="checkbox" className="box" checked={!!agent.tests} onChange={(e) => patchAgent({ tests: e.target.checked })} /></label>
+              <label title={tr('Агент видит и нажимает в вашем Chrome через расширение Claude in Chrome')}>{tr('Управляет браузером')}<input type="checkbox" className="box" checked={!!agent.browser} onChange={(e) => patchAgent({ browser: e.target.checked })} /></label>
             </div>
 
             <h3>{tr('Промт')}</h3>

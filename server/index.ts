@@ -324,7 +324,7 @@ route('POST', '/api/agents', ({ body }) => {
   data.agents = body.agents.map((a: any) => ({
     id: String(a.id || newId()), name: String(a.name || 'Без названия'), about: String(a.about ?? ''), prompt: String(a.prompt ?? ''),
     model: String(a.model || 'sonnet'), autonomy: ['plan', 'edits', 'full'].includes(a.autonomy) ? a.autonomy : 'full',
-    types: Array.isArray(a.types) ? a.types : [], connectors: a.connectors ?? {}, ...(a.tests ? { tests: true } : {}), ...(typeof a.plugin === 'string' ? { plugin: a.plugin } : {}),
+    types: Array.isArray(a.types) ? a.types : [], connectors: a.connectors ?? {}, ...(a.tests ? { tests: true } : {}), ...(a.browser ? { browser: true } : {}), ...(typeof a.plugin === 'string' ? { plugin: a.plugin } : {}),
   }))
   touch()
   return data.agents

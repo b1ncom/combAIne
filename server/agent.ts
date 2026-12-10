@@ -75,6 +75,7 @@ function accessNote(agent: Agent): string {
   const servers = [...new Set(Object.keys(own).map((k) => NAMES[k] ?? k.replace(/^claude_ai_/, '').replace(/_/g, ' ')))]
   const lines = [
     agent.autonomy === 'full' ? 'Команды в терминале и правки файлов выполняются без подтверждений.' : '',
+    agent.browser ? 'Тебе доступен браузер Chrome владельца: инструменты mcp__claude-in-chrome__* (если их нет в списке, загрузи через ToolSearch). Владелец в нём уже вошёл в свои сервисы. Работай в новой вкладке, чужие вкладки не трогай, пароли и ключи не вводи. Если инструменты браузера не отвечают, скажи владельцу, что расширение Claude in Chrome не подключено, и не обходи это скриптами.' : 'Браузером владельца ты не управляешь. Если для задачи нужно что-то нажать в браузере, скажи владельцу, что у агента выключена настройка «Управляет браузером», и не обходи это скриптами.',
     servers.length ? `Подключены сервисы: ${servers.join(', ')}.` : '',
     has('claude_ai_Slack', 'slack_search_public_and_private') ? 'В Slack владелец разрешил искать и в его приватных каналах и личных сообщениях: сразу используй slack_search_public_and_private, отдельного согласия не спрашивай.' : '',
     // памятка владельца: как пользоваться его инструментами и что о них стоит знать
@@ -87,6 +88,8 @@ function accessNote(agent: Agent): string {
 function modeArgs(agent: Agent): string[] {
   const own = connectorsOf(agent)
   const mcp = toolList(own)
+  const CHROME = 'mcp__claude-in-chrome'
+  if (agent.browser) mcp.push(CHROME)
   if (agent.autonomy === 'plan') return ['--permission-mode', 'plan', ...(mcp.length ? ['--allowedTools', ...mcp] : [])]
   if (agent.autonomy === 'full') {
     // без подтверждений разрешено всё, поэтому чужие коннекторы закрываем явно
@@ -95,6 +98,7 @@ function modeArgs(agent: Agent): string[] {
       if (mine === 'all') return []
       return mine ? tools.filter((t) => !mine.includes(t)).map((t) => `mcp__${server}__${t}`) : [`mcp__${server}`]
     })
+    if (!agent.browser) closed.push(CHROME)
     return ['--permission-mode', 'bypassPermissions', ...(closed.length ? ['--disallowedTools', ...closed] : [])]
   }
   const extra = data.settings.extraAllowedTools.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean)
@@ -241,6 +245,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
     '-p', '--output-format', 'stream-json', '--verbose', '--model', resolved.model,
     '--permission-prompts', 'none',
     ...(Object.keys(connectorsOf(agent)).length ? [] : ['--strict-mcp-config']),
+    agent.browser ? '--chrome' : '--no-chrome',
     ...(agent.prompt.trim() ? ['--append-system-prompt', agent.prompt.trim()] : []),
     ...(resume ? ['--resume', run.sessionId!] : []),
     '--add-dir', stateDir(task.id),

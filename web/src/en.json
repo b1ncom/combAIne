@@ -406,5 +406,7 @@
  "свой код": "runs code",
  "Плагин выполняет свой код с правами приложения. Включайте только те, которым доверяете": "This plugin runs its own code with the app's permissions. Enable only plugins you trust",
  "Памятка агентам": "Note to all agents",
- "Что каждый агент должен знать о ваших инструментах и правилах: где логи, как выкатывать, чего не трогать.": "What every agent should know about your tools and rules: where the logs are, how to deploy, what not to touch."
+ "Что каждый агент должен знать о ваших инструментах и правилах: где логи, как выкатывать, чего не трогать.": "What every agent should know about your tools and rules: where the logs are, how to deploy, what not to touch.",
+ "Управляет браузером": "Controls the browser",
+ "Агент видит и нажимает в вашем Chrome через расширение Claude in Chrome": "The agent sees and clicks in your Chrome through the Claude in Chrome extension"
 }
