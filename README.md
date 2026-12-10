@@ -11,7 +11,7 @@
 
 <p align="center"><a href="README.ru.md">Русская версия</a></p>
 
-![Plan: inbox, queue, tasks on hold and tasks waiting for you](docs/plan.png)
+![A task goes from the plan to an agent, through the checks, to your review](docs/demo.gif)
 
 ## What it does
 
@@ -23,6 +23,8 @@ A task goes like this:
 2. **An agent picks it up.** It finds the repository, creates a branch in a separate worktree and works there. Your checkout is never touched.
 3. **The app checks the work.** After the agent stops, CombAIne runs the project's build and tests itself. If they fail, the output goes back to the agent, twice at most. Then it is your turn.
 4. **You review.** Read the answer in the task chat, open the code, accept or reject each change, and reply in plain text. "Looks good, go on" moves the task forward.
+
+![Plan: inbox, queue, tasks on hold and tasks waiting for you](docs/plan.png)
 
 ## The task chat
 
@@ -101,6 +103,19 @@ This is a young project that one person uses every day. What works today is desc
 - **Scheduled runs.** Give routine work (dependency updates, cleanup) to a pipeline at night and review the merge requests in the morning.
 - **Pipeline steps from plugins.**
 - **Prompts in English** as the source language.
+
+## How it compares
+
+Checked in December 2026. Each of these tools runs coding agents in separate git worktrees and shows you a diff. They differ in where a task comes from and what happens once the agent stops.
+
+| | A task starts as | Agents | Runs on | Source |
+|---|---|---|---|---|
+| **CombAIne** | a Slack thread, a Jira ticket, a meeting note, or a line you type | Claude Code | macOS | MIT |
+| [Conductor](https://www.conductor.build) | a workspace you open | Claude Code, Codex | macOS | closed, free app |
+| [Vibe Kanban](https://github.com/BloopAI/vibe-kanban) | a card you write on a board | Claude Code, Codex, Gemini CLI, Qwen Code and more | `npx` | Apache-2.0 |
+| [Claude Squad](https://github.com/smtg-ai/claude-squad) | a terminal session you start | Claude Code, Codex, Aider, Gemini | tmux | AGPL-3.0 |
+
+Take CombAIne if your work starts in Slack and Jira and you want the app to run the build and tests, keep agents away from test files, and pass a task between agents and you by rules. Take one of the others if you need Codex or Gemini today, or you work on Linux.
 
 ## FAQ
 
