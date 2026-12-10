@@ -32,7 +32,7 @@ Every task is one conversation: the plan, your decisions, each agent's answer, t
 
 ## Code review
 
-The whole project is open, not just a list of diffs. Changes are shown inline over the old code: accept one, reject one, or select lines and discuss them with the agent. Go to definition and search across files work. You can edit the files yourself.
+The code screen opens the whole project. The agent's changes sit inline over the old code: accept one, reject one, or select lines and discuss them with the agent. Go to definition and search across files work. You can edit the files yourself.
 
 ![Inline changes with accept and reject](docs/code.png)
 
