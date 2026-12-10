@@ -17,7 +17,7 @@ To try a change without touching your own tasks, start a second copy with its ow
 PORT=4399 COMBAINE_HOME=/tmp/combaine-test COMBAINE_CHECK=1 node server/index.ts
 ```
 
-`COMBAINE_CHECK=1` turns off collectors and scheduled work, so the copy stays quiet.
+`COMBAINE_CHECK=1` turns off collectors, scheduled work and plugins, so the copy stays quiet. Add `COMBAINE_PLUGINS=1` to load plugins anyway.
 
 ## Where things are
 
