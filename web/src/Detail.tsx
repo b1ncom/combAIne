@@ -1,0 +1,319 @@
+import { LOCALE, tr } from './i18n.ts'
+import { PluginPanels } from './plugins.tsx'
+import type { ReactNode } from 'react'
+import { Trash2, X } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { act, api, AUTONOMY, AUTONOMY_HINT, bus, duration, MODELS, PRIORITIES, SOURCES, toast, TYPES, type LogEvent, type State, type Task } from './api.ts'
+import { Md } from './Md.tsx'
+
+const Review = lazy(() => import('./Review.tsx'))
+
+const STATUS: Record<Task['status'], string> = { inbox: tr('Инбокс'), queue: tr('В очереди'), running: tr('Агент работает'), review: tr('Ждёт меня'), done: tr('Сделано'), dropped: tr('Выкинуто') }
+
+type Rec = { id: number; type: string; text: string; sourceTitle: string; sourceUrl: string; at: number }
+const REC: Record<string, string> = { decision: tr('Решение'), commitment: tr('Договорённость'), fact: tr('Факт'), question: tr('Открытый вопрос'), preference: tr('Предпочтение') }
+
+/** Что база знаний знает по этой задаче: записи из её тикета или треда, затем близкие по смыслу. Это же получит агент. */
+function TaskContext({ task }: { task: Task }) {
+  const [ctx, setCtx] = useState<{ linked: Rec[]; related: Rec[] } | null>(null)
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    setCtx(null)
+    api('GET', `/tasks/${task.id}/context`).then(setCtx).catch(() => {})
+  }, [task.id, task.updatedAt])
+  if (!ctx || !(ctx.linked.length + ctx.related.length)) return null
+  const item = (r: Rec) => (
+    <li key={r.id}>
+      <p>{r.text}</p>
+      <small>{REC[r.type] ?? r.type} · {new Date(r.at).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })} · {r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer">{r.sourceTitle}</a> : r.sourceTitle}</small>
+    </li>
+  )
+  return (
+    <section className="task-context">
+      <h3 className="label">{tr('Контекст из базы знаний')}</h3>
+      {ctx.linked.length > 0 && <ul className="records">{ctx.linked.map(item)}</ul>}
+      {ctx.related.length > 0 && (
+        <>
+          <button className="log-toggle" onClick={() => setOpen(!open)}>{tr('Похожее по теме:')}{' '}{ctx.related.length} <span>{open ? tr('скрыть') : tr('показать')}</span></button>
+          {open && <ul className="records">{ctx.related.map(item)}</ul>}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** План от агента: первое, что он отвечает по задаче. Одобрять не нужно; поручение исполнителю — это ответ на план. */
+export function PlanBlock({ task }: { task: Task }) {
+  const [comment, setComment] = useState('')
+  const p = task.plan
+  const redo = () => (act('POST', `/tasks/${task.id}/plan`, { comment }), setComment(''))
+  return (
+    <section className="plan-block">
+      <h3 className="label">{tr('План')}</h3>
+      {p?.status === 'drafting' && <p className="hint working">{tr('Агент пишет план…')}</p>}
+      {p?.status === 'failed' && <p className="hint err">{tr('План не получился:')}{' '}{p.error}</p>}
+      {p?.text && p.status !== 'drafting' && <div className="plan-text"><Md text={p.text} /></div>}
+      {!p && <p className="hint">{tr('Плана нет.')}</p>}
+      {p?.status !== 'drafting' && (
+        <>
+          {p?.text && <textarea value={comment} rows={2} placeholder={tr('Переписать план с замечанием: что в нём не так')} onChange={(e) => setComment(e.target.value)} />}
+          <div className="actions">
+            <button onClick={redo} disabled={!!p?.text && p.status !== 'failed' && !comment.trim()}>{p?.text ? tr('Переписать') : p ? tr('Попробовать ещё раз') : tr('Написать план')}</button>
+          </div>
+        </>
+      )}
+    </section>
+  )
+}
+
+export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & { run?: { startedAt: number } }; open: boolean; chat?: boolean }) {
+  const [events, setEvents] = useState<LogEvent[]>([])
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    let alive = true
+    api<LogEvent[]>('GET', `/tasks/${task.id}/log`).then((l) => alive && setEvents(l)).catch(() => {})
+    const on = (e: Event) => {
+      const d = (e as CustomEvent).detail
+      if (d.taskId === task.id) setEvents((x) => (d.e.k === 'user' && x.length && x[x.length - 1].t > d.e.t ? x : [...x, d.e]))
+    }
+    bus.addEventListener('log', on)
+    return () => ((alive = false), bus.removeEventListener('log', on))
+  }, [task.id, task.run?.startedAt])
+  useEffect(() => {
+    if (open && task.status === 'running') end.current?.closest('.detail-body, .chat')?.scrollTo({ top: 1e9 })
+  }, [events.length, open, task.status])
+  if (!open) return null
+  const isPrompt = (e: LogEvent, i: number) => e.k === 'user' && (e.name === 'prompt' || (i === 0 && !task.id.startsWith('chat-') && e.text.includes('\n## ')))
+  const one = (e: LogEvent, i: number) =>
+    e.k === 'tool' ? <div key={i} className="log-tool"><b>{e.name}</b> {e.text}</div>
+    : isPrompt(e, i) ? <details key={i} className="log-user"><summary>{tr('Задание агенту')}</summary><pre>{e.text}</pre></details>
+    : e.k === 'user' ? <div key={i} className="log-me">{e.text}</div>
+    : e.k === 'error' ? <div key={i} className="log-error">{e.text}</div>
+    : e.k === 'system' ? <div key={i} className="log-system">{e.text}</div>
+    : e.k === 'result' ? null
+    : <div key={i} className="log-text"><Md text={e.text} /></div>
+  if (!chat) return <div className="log">{events.map(one)}{task.status === 'running' && <div className="log-system live">{tr('работает…')}</div>}<div ref={end} /></div>
+
+  // В чате от агента остаётся только ответ: ход работы (инструменты, промежуточные реплики, задание) свёрнут в одну строку.
+  type Turn = { who?: string; work: [LogEvent, number][]; answer?: LogEvent }
+  const out: ReactNode[] = []
+  let turn: Turn | null = null
+  let who: string | undefined
+  let shown: string | undefined
+  const flush = (live: boolean) => {
+    if (!turn) return
+    const t = turn
+    turn = null
+    const texts = t.work.filter(([e]) => e.k === 'text')
+    // итог запуска приходит и репликой, и событием result: показываем один раз
+    const answer = t.answer ?? (live ? undefined : texts.at(-1)?.[0])
+    const work = t.work.filter(([e]) => e !== answer && !(answer && e.k === 'text' && e.text === answer.text))
+    const key = out.length
+    const last = work.at(-1)?.[0]
+    out.push(
+      <div key={key} className="turn">
+        {t.who && t.who !== shown && <div className="turn-who">{t.who}</div>}
+        {work.length > 0 && (
+          <details className="turn-work">
+            <summary>{live && last ? <span className="live">{last.k === 'tool' ? `${last.name} ${last.text}` : last.text.replace(/\s+/g, ' ')}</span> : tr('Ход работы · {0}', work.length)}</summary>
+            <div className="log">{work.map(([e, i]) => one(e, i))}</div>
+          </details>
+        )}
+        {answer && <div className="log-text"><Md text={answer.text} /></div>}
+        {!answer && !live && work.at(-1)?.[0].k === 'error' && <div className="log-error">{work.at(-1)![0].text}</div>}
+        {live && !work.length && <div className="log-system live">{tr('работает…')}</div>}
+      </div>,
+    )
+    if (t.who) shown = t.who
+  }
+  events.forEach((e, i) => {
+    if (e.k === 'system' && e.name === 'agent') return flush(false), void (who = e.text)
+    // ошибки отдельных команд — часть хода работы, а не ответ
+    if (isPrompt(e, i) || e.k === 'tool' || e.k === 'text' || (e.k === 'error' && turn)) return void (turn ??= { who, work: [] }).work.push([e, i])
+    if (e.k === 'result') return void ((turn ??= { who, work: [] }).answer = e)
+    flush(false)
+    out.push(one(e, i))
+  })
+  const live = task.status === 'running'
+  if (live && !turn) turn = { who, work: [] }
+  flush(live)
+  return <div className="log">{out}<div ref={end} /></div>
+}
+
+export function Detail({ task, state, onClose }: { task: Task; state: State; onClose: () => void }) {
+  const [title, setTitle] = useState(task.title)
+  const [body, setBody] = useState(task.body)
+  const [feedback, setFeedback] = useState('')
+  const [review, setReview] = useState(false)
+  const [logOpen, setLogOpen] = useState(task.status === 'running')
+  const [busy, setBusy] = useState(false)
+  const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const titleRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = titleRef.current
+    if (!el) return
+    el.style.height = '0'
+    el.style.height = el.scrollHeight + 'px'
+  }, [title])
+
+  useEffect(() => {
+    const el = bodyRef.current
+    if (!el) return
+    el.style.height = '0'
+    el.style.height = Math.max(96, el.scrollHeight + 2) + 'px'
+  }, [body])
+  useEffect(() => {
+    if (task.status === 'running') setLogOpen(true)
+  }, [task.status])
+
+  const patch = (b: Partial<Task>) => act('PATCH', `/tasks/${task.id}`, b)
+  const post = async (path: string, b?: unknown) => {
+    setBusy(true)
+    const r = await act('POST', `/tasks/${task.id}/${path}`, b)
+    setBusy(false)
+    return r
+  }
+  const run = task.run
+  const project = state.projects.find((p) => p.id === task.projectId)
+  const agent = state.agents.find((a) => a.id === task.agentId) ?? state.agents.find((a) => a.types.includes(task.type)) ?? state.agents[0]
+  const autonomy = agent?.autonomy ?? 'edits'
+  const locked = task.status === 'running'
+  const tomorrow = () => new Date(Date.now() + 864e5).toISOString().slice(0, 10)
+
+  const sendBack = async () => {
+    const message = feedback.trim()
+    if (!message) return
+    if (await post('run', { message })) setFeedback('')
+  }
+
+  return (
+    <section className="detail">
+      <header className="detail-head">
+        {run?.branch && <code className="branch" title={tr('Ветка агента. Нажмите, чтобы скопировать')} onClick={() => (navigator.clipboard.writeText(run.branch!), toast(tr('Имя ветки скопировано'), 'ok'))}>{run.branch}</code>}
+        <span className="grow" />
+        <button className="icon" title={tr('Удалить задачу')} disabled={locked} onClick={async () => (await act('DELETE', `/tasks/${task.id}`)) && onClose()}><Trash2 size={15} /></button>
+        <button className="icon" title={tr('Закрыть (Esc)')} onClick={onClose}><X size={16} /></button>
+      </header>
+
+      <div className="detail-body">
+        <textarea ref={titleRef} className="title" rows={1} value={title} aria-label={tr('Название задачи')} onChange={(e) => setTitle(e.target.value.replace(/\n/g, ' '))} onBlur={() => title !== task.title && patch({ title })} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), e.currentTarget.blur())} />
+
+        <div className="props">
+          <div className="prop">{tr('Статус')}<span className={'status s-' + task.status}>{STATUS[task.status]}</span></div>
+          <label>{tr('Тип')}
+            <select value={task.type} onChange={(e) => patch({ type: e.target.value as Task['type'] })}>
+              {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <label>{tr('Приоритет')}
+            <select value={task.priority} onChange={(e) => patch({ priority: Number(e.target.value) as Task['priority'] })}>
+              {Object.entries(PRIORITIES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </label>
+          <label>{tr('Проект')}
+            <select value={task.projectId ?? ''} disabled={locked || task.status === 'review'} onChange={(e) => patch({ projectId: e.target.value })}>
+              <option value="">{tr('Без репозитория')}</option>
+              {state.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </label>
+          <label>{tr('Срок')}
+            <input type="date" value={task.due ?? ''} onChange={(e) => patch({ due: e.target.value })} />
+          </label>
+        </div>
+        {task.source && task.source.kind !== 'manual' && (
+          <div className="source-line">
+            {SOURCES[task.source.kind]}{task.source.who && ` · ${task.source.who}`}
+            {task.source.url && <> · <a href={task.source.url} target="_blank" rel="noreferrer">{tr('открыть источник')}</a></>}
+            {task.links?.map((l) => <span key={l.url}> · <a href={l.url} target="_blank" rel="noreferrer">{l.label}</a></span>)}
+          </div>
+        )}
+
+        <textarea ref={bodyRef} className="body" value={body} placeholder={tr('Контекст для агента: что сделать, где искать, как проверить, что готово.')} onChange={(e) => setBody(e.target.value)} onBlur={() => body !== task.body && patch({ body })} />
+        <TaskContext task={task} />
+        <PluginPanels state={state} task={task} />
+
+        {task.status === 'inbox' && (
+          <div className="actions">
+            <button className="primary" onClick={() => patch({ status: 'queue', snoozedUntil: undefined })}>{tr('Принять в очередь')}</button>
+            <button onClick={() => patch({ snoozedUntil: tomorrow() })}>{tr('Отложить до завтра')}</button>
+            <button onClick={() => patch({ status: 'dropped' })}>{tr('Выкинуть')}</button>
+          </div>
+        )}
+
+        {task.status === 'queue' && <PlanBlock task={task} />}
+
+        {(task.status === 'queue' || task.status === 'done' || task.status === 'dropped') && (
+          <div className="assign">
+            <h3 className="label">{task.status === 'queue' ? tr('Агент') : tr('Запустить заново')}</h3>
+            <div className="props">
+              <label>{tr('Агент')}
+                <select value={agent?.id ?? ''} onChange={(e) => patch({ agentId: e.target.value })}>
+                  {state.agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <textarea className="order" rows={2} value={feedback} placeholder={tr('Поручение агенту (необязательно)')} onChange={(e) => setFeedback(e.target.value)} />
+            <div className="actions">
+              <button className="primary" disabled={busy || (task.status === 'queue' && task.plan?.status === 'drafting')} title={task.status === 'queue' && task.plan?.status === 'drafting' ? tr('Агент ещё пишет план') : undefined} onClick={async () => (await post('run', feedback.trim() ? { message: feedback.trim() } : {})) && setFeedback('')}>{tr('Отдать агенту')}</button>
+              {task.status === 'queue' && <button onClick={() => patch({ status: 'inbox' })}>{tr('Вернуть в инбокс')}</button>}
+              {task.status === 'dropped' && <button onClick={() => patch({ status: 'inbox' })}>{tr('Вернуть в инбокс')}</button>}
+            </div>
+          </div>
+        )}
+
+        {run && task.status !== 'queue' && (
+          <div className="run">
+            <h3 className="label">{tr('Запуск')}</h3>
+            <div className="run-meta">
+              {run.agentName && <span>{run.agentName}</span>}
+              <span>{MODELS[run.model] ?? run.model}</span>
+              {run.endedAt && <span>{duration(run.endedAt - run.startedAt)}</span>}
+              {run.costUsd != null && <span>${run.costUsd.toFixed(2)}</span>}
+              {project && <span>{project.name}</span>}
+            </div>
+
+            {task.status === 'running' && (
+              <div className="actions">
+                <button disabled={busy} onClick={() => post('stop')}>{tr('Остановить')}</button>
+              </div>
+            )}
+
+            {run.error && task.status !== 'running' && <div className="log-error">{run.error}</div>}
+            {run.status === 'stopped' && !run.error && <div className="log-system">{tr('Агент остановлен. Можно посмотреть, что он успел, и продолжить комментарием.')}</div>}
+            {run.summary && task.status !== 'running' && (
+              <div className="summary"><Md text={run.summary} /></div>
+            )}
+
+            {task.status !== 'running' && (
+              <div className="actions">
+                {run.repo && <button className={task.status === 'review' ? 'primary' : ''} onClick={() => setReview(true)}>{tr('Смотреть изменения')}</button>}
+                {task.status === 'review' && (
+                  <>
+                    <button className={run.repo ? '' : 'primary'} disabled={busy} onClick={() => post('accept')} title={run.repo ? tr('Закоммитить в ветку агента и закрыть задачу') : tr('Закрыть задачу')}>{tr('Принять')}</button>
+                    <button disabled={busy} onClick={() => post('discard')} title={tr('Удалить ветку и worktree, задача вернётся в очередь')}>{tr('Отбросить')}</button>
+                  </>
+                )}
+              </div>
+            )}
+
+            {task.status === 'review' && run.sessionId && (
+              <div className="feedback">
+                <textarea value={feedback} placeholder={tr('Что поправить? Агент продолжит с того же места.')} onChange={(e) => setFeedback(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), true) && sendBack()} />
+                <button disabled={busy || !feedback.trim()} onClick={sendBack}>{tr('Вернуть агенту')}</button>
+              </div>
+            )}
+
+            <button className="log-toggle" onClick={() => setLogOpen(!logOpen)}>{tr('Журнал агента')}{' '}<span>{logOpen ? tr('скрыть') : tr('показать')}</span></button>
+            <Log task={task} open={logOpen} />
+          </div>
+        )}
+      </div>
+
+      {review && (
+        <Suspense fallback={<div className="overlay"><div className="boot">{tr('Открываю редактор…')}</div></div>}>
+          <Review task={task} onClose={() => setReview(false)} />
+        </Suspense>
+      )}
+    </section>
+  )
+}

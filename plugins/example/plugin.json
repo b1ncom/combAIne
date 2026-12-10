@@ -1,0 +1,23 @@
+{
+  "name": "Example",
+  "version": "0.1.0",
+  "description": "A sample plugin: one agent and one task source. Copy this folder to start your own.",
+  "author": "CombAIne",
+  "agents": [
+    {
+      "id": "changelog",
+      "name": "Changelog writer",
+      "about": "Turns a branch diff into release notes",
+      "model": "sonnet",
+      "autonomy": "plan",
+      "prompt": "You write release notes. Read the changes on the branch and describe what changed for the user: one line per change, grouped as Added, Changed, Fixed. No commit hashes, no internal refactoring."
+    }
+  ],
+  "sources": {
+    "github-reviews": {
+      "name": "GitHub review requests",
+      "everyMin": 60,
+      "prompt": "Find pull requests where my review is requested and that I have not reviewed yet."
+    }
+  }
+}
