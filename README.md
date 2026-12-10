@@ -52,6 +52,17 @@ Things that make unattended work less scary:
 - **A state file per task.** Plan, parts, your decisions and each agent's notes live in `~/.combaine/state/<task>/STATE.md`, outside the repository. The next agent starts from it instead of from nothing.
 - **On hold.** Write "let's wait until Tom confirms the volume" in the task. CombAIne watches the thread and brings the task back when it happens, or on the date you named.
 
+## Change it from the chat
+
+All of CombAIne is open source under MIT, and the app can rebuild itself. The **Chat** tab talks to an agent that sees the whole system and has the source code in front of it.
+
+- **A new agent.** Write "add an agent that reviews SQL migrations, Opus, read-only". It appears in the list with a prompt and access settings.
+- **A new pipeline or source.** Describe who gets which tasks and in what order. The chat agent builds the pipeline and turns it on.
+- **A change in the app.** Ask for a button, a column, a different rule for the inbox. The agent edits the source, type-checks it, boots a trial copy on your data, builds a new version and restarts into it. Every version is saved, and Settings → Versions takes you back in one click.
+- **A missing integration.** Ask for a plugin. The agent starts from [`plugins/example`](plugins/example) and writes the manifest, the server code and the tab.
+
+You shape the tool with prompts while you work in it.
+
 ## Install
 
 You need macOS, Node.js 22.18 or newer, and [Claude Code](https://claude.com/claude-code) signed in. Agents run through it, and they use the connectors you set up there (`/mcp`).
