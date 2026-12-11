@@ -210,7 +210,6 @@ export function Log({ task, open, chat, queue, onQueue, onEdit }: {
         <div key={`q${i}`} className="msg-me queued">
           <div className="log-me">{q}</div>
           <div className="msg-actions">
-            <small>{tr('в очереди: уйдёт, когда агент закончит')}</small>
             {onQueue && <button className="icon" title={tr('Исправить')} onClick={() => setEditing(`q${i}`)}><Pencil size={13} /></button>}
             {onQueue && <button className="icon" title={tr('Убрать из очереди')} onClick={() => onQueue(i, '')}><X size={13} /></button>}
           </div>
