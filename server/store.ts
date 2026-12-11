@@ -51,6 +51,8 @@ export type Task = {
   pipe?: { id: string; name: string; status: 'running' | 'waiting' | 'done' | 'stopped'; node?: string; error?: string; steps: { node: string; name: string; agentName: string; at: number; out?: string; route?: string; /** что владелец писал агенту, пока шаг ждал его решения */ talk?: string[] }[] }
   /** merge request-ы и pull request-ы по задаче: находятся сами в ответах агентов */
   links?: { url: string; label: string }[]
+  /** сообщения владельца, написанные, пока агент работал: уйдут агенту, когда он закончит */
+  queue?: string[]
   /** задача ждёт внешнего события: приложение само проверяет источник и снимает холд */
   hold?: { what: string; since: number; /** холд до даты (YYYY-MM-DD), а не до события */ until?: string; checkedAt?: number; error?: string }
   /** подзадачи большой задачи: их выделяет схема из плана, шаг «по частям» делает по одной */
@@ -165,7 +167,7 @@ export type Activity = { t: number; text: string; taskId?: string }
 
 /** Встреча, перенесённая из Bluedot в базу знаний. */
 export type Meeting = { id: string; externalId: string; title: string; at: number; /** путь заметки внутри базы знаний */ note: string; tasks: number }
-export type Chat = { id: string; title: string; sessionId?: string; createdAt: number; updatedAt: number }
+export type Chat = { id: string; title: string; sessionId?: string; createdAt: number; updatedAt: number; /** сообщения, написанные, пока главный агент отвечал */ queue?: string[] }
 export type Data = { /** установленные плагины: включён или нет */ plugins?: Record<string, { enabled: boolean; config?: Record<string, string> }>; /** день последнего запуска приложения (YYYY-MM-DD): по нему видно первый запуск за день */ lastStartDay?: string; chief?: { sessionId?: string }; chats: Chat[]; meetings: Meeting[]; pipelines?: Pipeline[]; /** номер версии исходников, на которой работает приложение */ appVersion?: number; /** журнал разобранных тредов и тикетов по источникам: ключ → время последнего увиденного изменения */ threads?: Record<string, Record<string, { latest: number; seenAt: number }>>; /** когда календарь последний раз удачно прочитан */ calendarAt?: number; calendarRetryAt?: number; /** ключи удалённых собранных задач, чтобы сборщик не принёс их снова */ seen: string[]; agents: Agent[]; connectors: { servers: Record<string, string[]>; at?: number }; tasks: Task[]; projects: Project[]; settings: Settings; collectorState: Record<string, CollectorState>; events: CalEvent[]; activity: Activity[] }
 
 /** Приписка к заданиям моделям: на каком языке отвечать. Задания написаны по-русски, для русского приписка не нужна. */

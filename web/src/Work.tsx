@@ -47,11 +47,13 @@ export function Work({ state }: { state: State }) {
   const send = async () => {
     if (!task || busy) return
     // те же условия, что у кнопки: Enter не должен обходить одобрение плана и слать пустой ответ
-    if (task.run?.sessionId ? !text.trim() : task.plan?.status === 'drafting') return
+    if (isRunning ? !text.trim() : task.run?.sessionId ? !text.trim() : task.plan?.status === 'drafting') return
     setBusy(true)
     const message = text.trim()
+    // поле очищается сразу: сервер отвечает быстро, а агент думает в фоне
+    setText('')
     const agentId = pick && pick !== task.run?.agentId ? pick : undefined
-    if (await act('POST', `/tasks/${task.id}/run`, { ...(message ? { message } : {}), ...(agentId ? { agentId } : {}) })) setText('')
+    if (!(await act('POST', `/tasks/${task.id}/run`, { ...(message ? { message } : {}), ...(agentId ? { agentId } : {}) }))) setText(message)
     setBusy(false)
   }
   const done = async () => {
@@ -63,7 +65,7 @@ export function Work({ state }: { state: State }) {
   }
 
   const run = task?.run
-  const isRunning = task?.status === 'running'
+  const isRunning = task?.status === 'running' || (!!task && state.sending.includes(task.id))
 
   return (
     <div className="work">
@@ -129,7 +131,9 @@ export function Work({ state }: { state: State }) {
                 {run.branch && <span>{run.branch}</span>}
               </div>
             )}
-            <Log task={task} open chat />
+            <Log task={isRunning ? { ...task, status: 'running' } : task} open chat queue={task.queue}
+              onQueue={(index, text) => act('PATCH', `/tasks/${task.id}/queue`, { index, text })}
+              onSend={(message) => act('POST', `/tasks/${task.id}/run`, { message })} />
             {run?.error && !isRunning && <div className="log-error">{run.error}</div>}
             {task.subtasks && task.subtasks.length > 0 && (
               <ol className="subtasks">
@@ -142,10 +146,9 @@ export function Work({ state }: { state: State }) {
             <div className="composer-box">
             <textarea
               value={text}
-              disabled={isRunning}
-              placeholder={isRunning ? tr('Агент работает…') : task.pipe?.status === 'waiting' ? tr('Ответить агенту или написать решение') : run?.sessionId ? tr('Ответить агенту') : task.plan?.text ? tr('Ответить на план') : tr('Что сделать (необязательно)')}
+              placeholder={isRunning ? tr('Агент работает. Сообщение встанет в очередь') : task.pipe?.status === 'waiting' ? tr('Ответить агенту или написать решение') : run?.sessionId ? tr('Ответить агенту') : task.plan?.text ? tr('Ответить на план') : tr('Что сделать (необязательно)')}
               onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), true) && !isRunning && send()}
+              onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), true) && send()}
             />
             <div className="composer-bar">
               <select value={task.projectId ?? ''} disabled={isRunning || !!run} onChange={(e) => patch({ projectId: e.target.value })} title={tr('Репозиторий')}>
@@ -157,7 +160,7 @@ export function Work({ state }: { state: State }) {
               </select>
               {state.pipelines?.[0] && !task.pipe && <button className="ghost" disabled={isRunning} title={tr('Отдать задачу диспетчеру: он решит, кому её передать')} onClick={() => act('POST', `/tasks/${task.id}/pipeline`, { pipelineId: state.pipelines![0].id })}>{tr('По схеме')}</button>}
               <span className="grow" />
-              <button className={'send' + (run?.sessionId ? '' : ' labeled')} title={!run && task.plan?.status === 'drafting' ? tr('Агент ещё пишет план') : run?.sessionId ? tr('Отправить (Enter, перенос строки — Shift+Enter)') : tr('Отдать агенту (Enter, перенос строки — Shift+Enter)')} disabled={busy || isRunning || (!!run?.sessionId && !text.trim()) || (!run && task.plan?.status === 'drafting')} onClick={send}>
+              <button className={'send' + (run?.sessionId ? '' : ' labeled')} title={!run && task.plan?.status === 'drafting' ? tr('Агент ещё пишет план') : run?.sessionId ? tr('Отправить (Enter, перенос строки — Shift+Enter)') : tr('Отдать агенту (Enter, перенос строки — Shift+Enter)')} disabled={busy || ((isRunning || !!run?.sessionId) && !text.trim()) || (!isRunning && !run && task.plan?.status === 'drafting')} onClick={send}>
                 {!run?.sessionId && tr('Отдать агенту')}<ArrowUp size={16} strokeWidth={2.5} />
               </button>
             </div>

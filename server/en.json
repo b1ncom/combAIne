@@ -152,5 +152,7 @@
  "Ход работы": "Work log",
  "Правки тестов отменены ({0}{1}): тесты меняет только агент с правом на тесты.": "Test changes reverted ({0}{1}): only an agent allowed to write tests may change them.",
  " и ещё {0}": " and {0} more",
- "Проверка не прошла: {0}\n{1}": "Check failed: {0}\n{1}"
+ "Проверка не прошла: {0}\n{1}": "Check failed: {0}\n{1}",
+ "Не получилось передать сообщение агенту: {0}": "Could not pass the message to the agent: {0}",
+ "Этого сообщения уже нет в очереди": "This message is no longer in the queue"
 }

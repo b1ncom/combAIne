@@ -1,7 +1,7 @@
 import { LOCALE, tr } from './i18n.ts'
 import { PluginPanels } from './plugins.tsx'
 import type { ReactNode } from 'react'
-import { Trash2, X } from 'lucide-react'
+import { Check, Copy, Pencil, Trash2, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { act, api, AUTONOMY, AUTONOMY_HINT, bus, duration, MODELS, PRIORITIES, SOURCES, toast, TYPES, type LogEvent, type State, type Task } from './api.ts'
 import { Md } from './Md.tsx'
@@ -66,8 +66,52 @@ export function PlanBlock({ task }: { task: Task }) {
   )
 }
 
-export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & { run?: { startedAt: number } }; open: boolean; chat?: boolean }) {
+/** Кнопки под сообщением: скопировать и, если можно, исправить. */
+function MsgActions({ text, onEdit }: { text: string; onEdit?: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const copy = () => navigator.clipboard.writeText(text).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1200))).catch(() => toast(tr('Не получилось скопировать')))
+  return (
+    <div className="msg-actions">
+      <button className="icon" title={tr('Скопировать')} onClick={copy}>{copied ? <Check size={13} /> : <Copy size={13} />}</button>
+      {onEdit && <button className="icon" title={tr('Исправить')} onClick={onEdit}><Pencil size={13} /></button>}
+    </div>
+  )
+}
+
+/** Поле правки сообщения прямо в разговоре: Enter — сохранить, Esc — отменить. */
+function MsgEditor({ initial, onSave, onCancel }: { initial: string; onSave: (text: string) => void; onCancel: () => void }) {
+  const [text, setText] = useState(initial)
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = el.scrollHeight + 'px'
+  }, [text])
+  useEffect(() => (ref.current?.focus(), ref.current?.setSelectionRange(initial.length, initial.length)), [])
+  const save = () => (text.trim() && text.trim() !== initial.trim() ? onSave(text.trim()) : onCancel())
+  return (
+    <div className="msg-edit">
+      <textarea ref={ref} value={text} onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') (e.stopPropagation(), onCancel())
+          if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) (e.preventDefault(), save())
+        }} />
+      <div className="msg-edit-bar"><button className="ghost" onClick={onCancel}>{tr('Отмена')}</button><button onClick={save}>{tr('Отправить')}</button></div>
+    </div>
+  )
+}
+
+const cut = (s: string, n = 80) => { const one = s.replace(/\s+/g, ' ').trim(); return one.length > n ? one.slice(0, n - 1) + '…' : one }
+
+export function Log({ task, open, chat, queue, onQueue, onSend }: {
+  task: Pick<Task, 'id' | 'status'> & { run?: { startedAt: number } }; open: boolean; chat?: boolean
+  /** сообщения, ждущие конца работы агента */ queue?: string[]
+  /** исправить или убрать сообщение из очереди: пустой текст убирает */ onQueue?: (index: number, text: string) => void
+  /** отправить новое сообщение: им исправляются уже отправленные */ onSend?: (text: string) => void
+}) {
   const [events, setEvents] = useState<LogEvent[]>([])
+  const [editing, setEditing] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     let alive = true
@@ -81,16 +125,16 @@ export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & 
   }, [task.id, task.run?.startedAt])
   // разговор открывается на последнем сообщении; дальше прокрутка идёт за новыми, пока читатель сам не ушёл вверх
   const opened = useRef('')
-  const seen = useRef({ n: 0, status: '' })
+  const seen = useRef({ n: 0, status: '', q: 0 })
   useLayoutEffect(() => {
     const box = end.current?.closest<HTMLElement>('.detail-body, .chat')
     if (!open || !box) return
     const first = opened.current !== task.id && events.length > 0
     // своё сообщение и начало работы агента всегда показываем: строка «работает…» стоит в самом низу
-    const mine = events.length > seen.current.n && events.at(-1)?.k === 'user'
+    const mine = (events.length > seen.current.n && events.at(-1)?.k === 'user') || (queue?.length ?? 0) > seen.current.q
     const started = task.status === 'running' && seen.current.status !== 'running'
     const nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 240
-    seen.current = { n: events.length, status: task.status }
+    seen.current = { n: events.length, status: task.status, q: queue?.length ?? 0 }
     if (!(first || mine || started || nearEnd)) return
     if (first) opened.current = task.id
     const down = () => (box.scrollTop = box.scrollHeight)
@@ -98,13 +142,17 @@ export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & 
     // картинки, таблицы и поле ввода меняют высоту позже: ещё раз после раскладки
     requestAnimationFrame(down)
     if (first || mine || started) setTimeout(down, 120)
-  }, [events.length, open, task.id, task.status])
+  }, [events.length, open, task.id, task.status, queue?.length])
   if (!open) return null
   const isPrompt = (e: LogEvent, i: number) => e.k === 'user' && (e.name === 'prompt' || (i === 0 && !task.id.startsWith('chat-') && e.text.includes('\n## ')))
   const one = (e: LogEvent, i: number) =>
     e.k === 'tool' ? <div key={i} className="log-tool"><b>{e.name}</b> {e.text}</div>
     : isPrompt(e, i) ? <details key={i} className="log-user"><summary>{tr('Задание агенту')}</summary><pre>{e.text}</pre></details>
-    : e.k === 'user' ? <div key={i} className="log-me">{e.text}</div>
+    : e.k === 'user' ? (
+      editing === `e${i}`
+        ? <MsgEditor key={i} initial={e.text} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onSend!(tr('Исправляю своё сообщение «{0}»:\n{1}', cut(e.text), t)))} />
+        : <div key={i} className="msg-me"><div className="log-me">{e.text}</div><MsgActions text={e.text} onEdit={onSend ? () => setEditing(`e${i}`) : undefined} /></div>
+    )
     : e.k === 'error' ? <div key={i} className="log-error">{e.text}</div>
     : e.k === 'system' ? <div key={i} className="log-system">{e.text}</div>
     : e.k === 'result' ? null
@@ -136,7 +184,7 @@ export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & 
             <div className="log">{work.map(([e, i]) => one(e, i))}</div>
           </details>
         )}
-        {answer && <div className="log-text"><Md text={answer.text} /></div>}
+        {answer && <div className="msg-ai"><div className="log-text"><Md text={answer.text} /></div><MsgActions text={answer.text} /></div>}
         {!answer && !live && work.at(-1)?.[0].k === 'error' && <div className="log-error">{work.at(-1)![0].text}</div>}
         {live && !work.length && <div className="log-system live">{tr('работает…')}</div>}
       </div>,
@@ -154,7 +202,20 @@ export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & 
   const live = task.status === 'running'
   if (live && !turn) turn = { who, work: [] }
   flush(live)
-  return <div className="log">{out}<div ref={end} /></div>
+  const waiting = (queue ?? []).map((q, i) =>
+    editing === `q${i}`
+      ? <MsgEditor key={`q${i}`} initial={q} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onQueue!(i, t))} />
+      : (
+        <div key={`q${i}`} className="msg-me queued">
+          <div className="log-me">{q}</div>
+          <div className="msg-actions">
+            <small>{tr('в очереди: уйдёт, когда агент закончит')}</small>
+            {onQueue && <button className="icon" title={tr('Исправить')} onClick={() => setEditing(`q${i}`)}><Pencil size={13} /></button>}
+            {onQueue && <button className="icon" title={tr('Убрать из очереди')} onClick={() => onQueue(i, '')}><X size={13} /></button>}
+          </div>
+        </div>
+      ))
+  return <div className="log">{out}{waiting}<div ref={end} /></div>
 }
 
 export function Detail({ task, state, onClose }: { task: Task; state: State; onClose: () => void }) {

@@ -17,7 +17,7 @@ import { calendarStatus, scheduleCalendar, syncCalendar } from './ical.ts'
 import { collect, collecting, refreshConnectors, schedule, DEFAULT_RULES } from './collect.ts'
 import { commitAndDetach, diff, discard, git, isRepo } from './git.ts'
 import { execFile } from 'node:child_process'
-import { data, flush, getTask, newId, note, onChange, resolveModel, sourceKey, touch, type Task, bus } from './store.ts'
+import { data, flush, getTask, newId, note, onChange, resolveModel, sourceKey, touch, type Task, type Run, bus } from './store.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.PORT || 4317)
@@ -35,7 +35,7 @@ class HttpError extends Error {
 const publicSettings = () => ({ ...data.settings, calendarUrl: undefined, providers: data.settings.providers.map(({ apiKey, ...p }) => ({ ...p, hasKey: !!apiKey })) })
 // версия, на которой запущен этот процесс: после публикации новой интерфейс уже новый, а сервер ещё старый, пока не перезапустится
 const bootVersion = data.appVersion
-const state = () => ({ ...data, pluginUi: pluginUi(), defaultRules: DEFAULT_RULES, restartPending: data.appVersion !== bootVersion, settings: publicSettings(), collecting: [...collecting], chiefBusy: chiefBusy(), calendar: { connected: !!data.settings.calendarUrl, ...calendarStatus }, meetingSync })
+const state = () => ({ ...data, sending: [...sending], pluginUi: pluginUi(), defaultRules: DEFAULT_RULES, restartPending: data.appVersion !== bootVersion, settings: publicSettings(), collecting: [...collecting], chiefBusy: chiefBusy(), calendar: { connected: !!data.settings.calendarUrl, ...calendarStatus }, meetingSync })
 
 // ---- события для интерфейса (SSE) ----
 const clients = new Set<http.ServerResponse>()
@@ -137,27 +137,88 @@ route('POST', '/api/tasks/:id/hold', async ({ body, params }) => {
   return t
 })
 
-route('POST', '/api/tasks/:id/run', async ({ body, params }) => {
+// Сообщение в задачу: сервер отвечает сразу, а разбор (холд, решение по шагу схемы, запуск агента) идёт в фоне.
+const sending = new Set<string>()
+function sendToTask(t: Task, message: string, agentId?: string, logged = false) {
+  if (message && !logged) logEvent(t.id, 'user', message)
+  sending.add(t.id)
+  touch()
+  void (async () => {
+    try {
+      // «подождём X» ставит холд; если в том же сообщении есть поручение, агент его всё равно выполняет
+      if (message && (await tryHold(t, message)) === 'hold') return
+      // шаг схемы ждёт владельца: «идём дальше» двигает схему, остальное — разговор с агентом этого шага.
+      // Если владелец сам выбрал другого агента, сообщение идёт ему.
+      const picked = !!agentId && agentId !== t.run?.agentId && data.agents.some((a) => a.id === agentId)
+      if (!picked && message && t.pipe?.status === 'waiting') {
+        const choice = await talk(t, message)
+        if (choice >= 0) return void (await decide(t, choice))
+      }
+      if (t.run?.repo && !(message && (t.run.sessionId || agentId))) await discard(t.run as any) // новый запуск с чистого листа
+      await startRun(t, { message: message || undefined, agentId, logged: true })
+    } catch (e: any) {
+      logEvent(t.id, 'error', e.message)
+      note(tr('Не получилось передать сообщение агенту: {0}', e.message), t.id)
+    } finally {
+      sending.delete(t.id)
+      touch()
+    }
+  })()
+}
+const busyTask = (t: Task) => t.status === 'running' || sending.has(t.id)
+
+route('POST', '/api/tasks/:id/run', ({ body, params }) => {
   const t = need(params[0])
-  if (t.status === 'running') throw new HttpError(409, tr('Агент уже работает'))
+  const message = typeof body.message === 'string' ? body.message.trim() : ''
+  const agentId = typeof body.agentId === 'string' ? body.agentId : undefined
+  if (busyTask(t)) {
+    if (!message) throw new HttpError(409, tr('Агент уже работает'))
+    ;(t.queue ??= []).push(message.slice(0, 20000))
+    touch()
+    return t
+  }
   if (runningCount() >= data.settings.wipLimit)
     throw new HttpError(409, tr('В работе уже {0} из {1}. Дождитесь результата или поднимите лимит.', runningCount(), data.settings.wipLimit))
-  // «подождём X» ставит холд; если в том же сообщении есть поручение, агент его всё равно выполняет
-  if (typeof body.message === 'string' && body.message.trim() && (await tryHold(t, body.message)) === 'hold') return t
-  // шаг схемы ждёт владельца: «идём дальше» двигает схему, остальное — разговор с агентом этого шага
-  // если владелец сам выбрал другого агента, сообщение идёт ему, а не в разговор шага
-  const picked = typeof body.agentId === 'string' && body.agentId !== t.run?.agentId && data.agents.some((a) => a.id === body.agentId)
-  if (!picked && typeof body.message === 'string' && body.message.trim() && t.pipe?.status === 'waiting') {
-    const choice = await talk(t, body.message)
-    if (choice >= 0) {
-      logEvent('' + t.id, 'user', body.message.trim())
-      await decide(t, choice)
-      return t
-    }
-  }
-  if (t.run?.repo && !(body.message && (t.run.sessionId || body.agentId))) await discard(t.run as any) // новый запуск с чистого листа
-  await startRun(t, { message: body.message, agentId: typeof body.agentId === 'string' ? body.agentId : undefined })
+  // то, что осталось в очереди после остановки агента, уходит вместе с новым сообщением
+  const queued = t.queue ?? []
+  t.queue = undefined
+  for (const q of queued) logEvent(t.id, 'user', q)
+  if (message) logEvent(t.id, 'user', message)
+  sendToTask(t, [...queued, message].filter(Boolean).join('\n\n'), agentId, true)
   return t
+})
+
+route('PATCH', '/api/tasks/:id/queue', ({ body, params }) => {
+  const t = need(params[0])
+  const i = Number(body.index)
+  if (!t.queue || !(i >= 0 && i < t.queue.length)) throw new HttpError(404, tr('Этого сообщения уже нет в очереди'))
+  const text = String(body.text ?? '').trim()
+  if (text) t.queue[i] = text.slice(0, 20000)
+  else t.queue.splice(i, 1)
+  if (!t.queue.length) t.queue = undefined
+  touch()
+  return t
+})
+
+// агент закончил: накопившиеся сообщения уходят ему одним сообщением. После остановки владельцем — ждут его следующего сообщения.
+bus.on('runDone', (t: Task, run: Run) => setTimeout(() => {
+  if (!t.queue?.length || busyTask(t) || run.status === 'stopped') return
+  const queued = t.queue
+  t.queue = undefined
+  for (const q of queued) logEvent(t.id, 'user', q)
+  sendToTask(t, queued.join('\n\n'), undefined, true)
+}, 100))
+
+route('PATCH', '/api/chief/chats/:id/queue', ({ body, params }) => {
+  const c = data.chats.find((x) => x.id === params[0])
+  const i = Number(body.index)
+  if (!c?.queue || !(i >= 0 && i < c.queue.length)) throw new HttpError(404, tr('Этого сообщения уже нет в очереди'))
+  const text = String(body.text ?? '').trim()
+  if (text) c.queue[i] = text.slice(0, 20000)
+  else c.queue.splice(i, 1)
+  if (!c.queue.length) c.queue = undefined
+  touch()
+  return c
 })
 
 route('POST', '/api/tasks/:id/stop', ({ params }) => {

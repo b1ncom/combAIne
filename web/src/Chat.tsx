@@ -19,10 +19,11 @@ export function Chat({ state }: { state: State }) {
 
   const send = async (t = text) => {
     const msg = t.trim()
-    if (!msg || busy) return
+    if (!msg) return
     setText('')
     const r = await act('POST', '/chief/send', { text: msg, chatId: chat?.id })
     if (r) setSelected(r.chatId)
+    else setText(msg)
   }
   const remove = async (id: string) => {
     await act('DELETE', `/chief/chats/${id}`)
@@ -49,7 +50,9 @@ export function Chat({ state }: { state: State }) {
       <main className="desk chief" key={chat?.id ?? 'new'}>
         <div className="chat">
           {chat ? (
-            <Log task={{ id: 'chat-' + chat.id, status: busy ? 'running' : 'done' }} open chat />
+            <Log task={{ id: 'chat-' + chat.id, status: busy ? 'running' : 'done' }} open chat queue={chat.queue}
+              onQueue={(index, text) => act('PATCH', `/chief/chats/${chat.id}/queue`, { index, text })}
+              onSend={(t) => send(t)} />
           ) : (
             <div className="starters">
               <h1>{tr('Главный агент')}</h1>
@@ -63,7 +66,7 @@ export function Chat({ state }: { state: State }) {
             <textarea
               ref={input}
               value={text}
-              placeholder={tr('Спросите или попросите что-нибудь сделать')}
+              placeholder={busy ? tr('Агент отвечает. Сообщение встанет в очередь') : tr('Спросите или попросите что-нибудь сделать')}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())}
             />
@@ -72,7 +75,7 @@ export function Chat({ state }: { state: State }) {
                 {Object.entries(MODELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
               <span className="grow" />
-              {busy ? (
+              {busy && !text.trim() ? (
                 <button className="send" title={tr('Остановить')} onClick={() => act('POST', '/chief/stop', { chatId: chat!.id })}><Square size={12} fill="currentColor" /></button>
               ) : (
                 <button className="send" title={tr('Отправить (Enter)')} disabled={!text.trim()} onClick={() => send()}><ArrowUp size={16} strokeWidth={2.5} /></button>

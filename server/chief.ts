@@ -88,16 +88,29 @@ function snapshot() {
   ].join('\n\n')
 }
 
-export function chiefSend(text: string, chatId?: string) {
+/** разговоры, остановленные владельцем: их очередь ждёт следующего сообщения */
+const stopped = new Set<string>()
+export function chiefSend(text: string, chatId?: string, logged = false) {
   let chat = data.chats.find((c) => c.id === chatId)
   if (!chat) {
     chat = { id: newId(), title: text.replace(/\s+/g, ' ').slice(0, 60), createdAt: Date.now(), updatedAt: Date.now() }
     data.chats.push(chat)
   }
-  if (procs.has(chat.id)) throw new Error(tr('Главный агент ещё отвечает в этом разговоре'))
+  // пока агент отвечает, новые сообщения ждут в очереди и уходят, когда он закончит
+  if (procs.has(chat.id)) return ((chat.queue ??= []).push(text.slice(0, 20000)), touch(), chat)
+  stopped.delete(chat.id)
   fs.mkdirSync(CWD, { recursive: true })
   const chief = chat
   const id = logId(chat.id)
+  // после остановки очередь ждала: она уходит вместе с новым сообщением
+  if (chat.queue?.length && !logged) {
+    const queued = chat.queue
+    chat.queue = undefined
+    for (const q of queued) logEvent(id, 'user', q)
+    logEvent(id, 'user', text)
+    text = [...queued, text].join('\n\n')
+    logged = true
+  }
   const resolved = resolveModel(data.settings.chiefModel || 'sonnet')
   const args = [
     '-p', '--output-format', 'stream-json', '--verbose', '--model', resolved.model,
@@ -107,7 +120,7 @@ export function chiefSend(text: string, chatId?: string) {
     '--allowedTools', `Bash(node ${CLI} *)`, 'Glob', 'Grep', `Read(/${ROOT}/**)`, `Edit(/${ROOT}/**)`, `Write(/${ROOT}/**)`,
     '--disallowedTools', `Edit(/${ROOT}/node_modules/**)`, `Write(/${ROOT}/node_modules/**)`, 'Agent', 'Task', 'WebFetch', 'WebSearch', 'NotebookEdit',
   ]
-  logEvent(id, 'user', text)
+  if (!logged) logEvent(id, 'user', text)
   chat.updatedAt = Date.now()
   const proc = spawn(claudeBin(), args, { cwd: CWD, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...resolved.env, COMBAINE_PORT: String(process.env.PORT || 4317) } })
   procs.set(chat.id, proc)
@@ -144,6 +157,12 @@ export function chiefSend(text: string, chatId?: string) {
     if (err || (!answered && stderr.trim())) logEvent(id, 'error', err || stderr.trim())
     chief.updatedAt = Date.now()
     touch()
+    if (chief.queue?.length && !stopped.has(chief.id)) {
+      const queued = chief.queue
+      chief.queue = undefined
+      for (const q of queued) logEvent(id, 'user', q)
+      setTimeout(() => chiefSend(queued.join('\n\n'), chief.id, true), 50)
+    }
   }
   proc.on('error', (e) => finish(tr('Не удалось запустить claude: {0}', e.message)))
   proc.on('close', () => finish())
@@ -154,6 +173,7 @@ export function chiefStop(chatId?: string) {
   for (const [id, proc] of procs) {
     if (chatId && id !== chatId) continue
     logEvent(logId(id), 'system', tr('Остановлено'))
+    stopped.add(id)
     proc.kill('SIGTERM')
   }
 }

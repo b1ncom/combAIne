@@ -4,7 +4,7 @@ import type { LogEvent } from '../../server/agent.ts'
 import type { DiffFile } from '../../server/git.ts'
 
 export type { CalEvent, Data, Project, Task, LogEvent, DiffFile }
-export type State = Data & { pluginUi?: { id: string; v: number }[]; defaultRules: string; restartPending?: boolean; collecting: string[]; chiefBusy: string[]; meetingSync: { busy?: boolean; at?: number; error?: string }; calendar: { connected: boolean; at?: number; error?: string; busy?: boolean } }
+export type State = Data & { pluginUi?: { id: string; v: number }[]; defaultRules: string; restartPending?: boolean; collecting: string[]; chiefBusy: string[]; /** задачи, чьё сообщение сервер ещё передаёт агенту */ sending: string[]; meetingSync: { busy?: boolean; at?: number; error?: string }; calendar: { connected: boolean; at?: number; error?: string; busy?: boolean } }
 
 export const bus = new EventTarget()
 export const toast = (text: string, kind: 'error' | 'ok' = 'error') => bus.dispatchEvent(new CustomEvent('toast', { detail: { text, kind } }))

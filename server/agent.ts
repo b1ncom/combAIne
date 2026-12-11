@@ -219,7 +219,7 @@ const doneHooks: RunHook[] = []
 /** Подписка на конец запуска: так пайплайн узнаёт, что шаг завершён. */
 export const onRunDone = (cb: RunHook) => void doneHooks.push(cb)
 
-export async function startRun(task: Task, opts: { message?: string; agentId?: string; /** сообщение от приложения (проверка не прошла), а не от владельца */ auto?: boolean; step?: { name: string; prompt: string; before: string; first: boolean } } = {}) {
+export async function startRun(task: Task, opts: { message?: string; agentId?: string; /** сообщение уже записано в разговор тем, кто его принял */ logged?: boolean; /** сообщение от приложения (проверка не прошла), а не от владельца */ auto?: boolean; step?: { name: string; prompt: string; before: string; first: boolean } } = {}) {
   if (procs.has(task.id)) throw new Error(tr('Агент уже работает над этой задачей'))
   // владелец зовёт в задачу другого агента: та же папка и ветка, но свой разговор
   const other = !opts.step && !!opts.agentId && !!task.run?.cwd && task.run.agentId !== opts.agentId && fs.existsSync(task.run.cwd)
@@ -288,7 +288,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
   task.status = 'running'
   task.updatedAt = Date.now()
   // в чате задачи сообщение владельца видно как реплика, а полное задание агенту свёрнуто
-  if (opts.message?.trim()) log(task, 'user', opts.message.trim(), opts.auto ? 'prompt' : undefined)
+  if (opts.message?.trim() && !opts.logged) log(task, 'user', opts.message.trim(), opts.auto ? 'prompt' : undefined)
   log(task, 'system', opts.step ? `${agent.name} · ${opts.step.name}` : agent.name, 'agent')
   if (!resume) log(task, 'user', prompt, 'prompt')
   touch()
