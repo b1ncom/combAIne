@@ -145,7 +145,9 @@ route('POST', '/api/tasks/:id/run', async ({ body, params }) => {
   // «подождём X» ставит холд; если в том же сообщении есть поручение, агент его всё равно выполняет
   if (typeof body.message === 'string' && body.message.trim() && (await tryHold(t, body.message)) === 'hold') return t
   // шаг схемы ждёт владельца: «идём дальше» двигает схему, остальное — разговор с агентом этого шага
-  if (typeof body.message === 'string' && body.message.trim() && t.pipe?.status === 'waiting') {
+  // если владелец сам выбрал другого агента, сообщение идёт ему, а не в разговор шага
+  const picked = typeof body.agentId === 'string' && body.agentId !== t.run?.agentId && data.agents.some((a) => a.id === body.agentId)
+  if (!picked && typeof body.message === 'string' && body.message.trim() && t.pipe?.status === 'waiting') {
     const choice = await talk(t, body.message)
     if (choice >= 0) {
       logEvent('' + t.id, 'user', body.message.trim())

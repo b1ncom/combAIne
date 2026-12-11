@@ -35,6 +35,9 @@ export function Work({ state }: { state: State }) {
     if (task && task.id !== pinned) setPinned(task.id)
   }, [task?.id])
   useEffect(() => setText(''), [task?.id])
+  // агент, которого владелец выбрал для следующего сообщения; пока не выбран, отвечает тот, кто вёл разговор
+  const [pick, setPick] = useState<string | null>(null)
+  useEffect(() => setPick(null), [task?.id, task?.run?.agentId])
 
   const running = state.tasks.filter((t) => t.status === 'running')
   const project = state.projects.find((p) => p.id === task?.projectId)
@@ -47,7 +50,8 @@ export function Work({ state }: { state: State }) {
     if (task.run?.sessionId ? !text.trim() : task.plan?.status === 'drafting') return
     setBusy(true)
     const message = text.trim()
-    if (await act('POST', `/tasks/${task.id}/run`, message ? { message } : {})) setText('')
+    const agentId = pick && pick !== task.run?.agentId ? pick : undefined
+    if (await act('POST', `/tasks/${task.id}/run`, { ...(message ? { message } : {}), ...(agentId ? { agentId } : {}) })) setText('')
     setBusy(false)
   }
   const done = async () => {
@@ -148,7 +152,7 @@ export function Work({ state }: { state: State }) {
                 <option value="">{tr('Без репозитория')}</option>
                 {state.projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-              <select value={(state.agents.find((a) => a.id === task.agentId) ?? state.agents.find((a) => a.types.includes(task.type)) ?? state.agents[0])?.id ?? ''} disabled={isRunning} onChange={(e) => patch({ agentId: e.target.value })} title={tr('Агент')}>
+              <select value={pick ?? (state.agents.find((a) => a.id === (task.run?.sessionId || isRunning ? task.run?.agentId : undefined)) ?? state.agents.find((a) => a.id === task.agentId) ?? state.agents.find((a) => a.types.includes(task.type)) ?? state.agents[0])?.id ?? ''} disabled={isRunning} onChange={(e) => (setPick(e.target.value), patch({ agentId: e.target.value }))} title={tr('Кто ответит на следующее сообщение')}>
                 {state.agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
               {state.pipelines?.[0] && !task.pipe && <button className="ghost" disabled={isRunning} title={tr('Отдать задачу диспетчеру: он решит, кому её передать')} onClick={() => act('POST', `/tasks/${task.id}/pipeline`, { pipelineId: state.pipelines![0].id })}>{tr('По схеме')}</button>}

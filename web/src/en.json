@@ -417,5 +417,6 @@
  "только чтение: у задачи нет рабочей копии": "read-only: this task has no working copy",
  "сохраняю…": "saving…",
  "сохранено": "saved",
- "не сохранилось": "not saved"
+ "не сохранилось": "not saved",
+ "Кто ответит на следующее сообщение": "Who answers the next message"
 }
