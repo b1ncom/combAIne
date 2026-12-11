@@ -879,3 +879,17 @@ textarea.prompt.rules { min-height: 260px; }
 .hunk-zone .hunk-bar button.ok:hover { background: rgb(48 209 88 / 0.3) !important; color: #6ff093 !important; }
 .hunk-zone .hunk-bar button.no { background: rgb(255 69 58 / 0.13) !important; color: #ff7a70 !important; }
 .hunk-zone .hunk-bar button.no:hover { background: rgb(255 69 58 / 0.26) !important; color: #ffa199 !important; }
+
+.save-state.saved { color: var(--green); }
+.save-state.failed { color: var(--red); }
+
+/* кнопки правки собраны в одну плашку, как панель инструмента: главное действие залито, остальные тихие */
+.hunk-bar { height: 26px; padding: 0 0 0 2px; align-items: center; }
+.hunk-actions { display: inline-flex; align-items: center; gap: 1px; padding: 2px; border-radius: 7px; background: #2a2a2d; box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.12), 0 2px 6px rgb(0 0 0 / 0.35); }
+.hunk-zone .hunk-actions button { display: inline-flex; align-items: center; gap: 6px; height: 18px !important; padding: 0 7px; border-radius: 5px; font: 500 11px/18px -apple-system, system-ui, sans-serif; letter-spacing: 0; background: transparent !important; color: #c7c7cc !important; }
+.hunk-zone .hunk-actions button:hover { background: rgb(255 255 255 / 0.09) !important; color: #fff !important; }
+.hunk-zone .hunk-actions button.ok { background: #2c8f48 !important; color: #fff !important; }
+.hunk-zone .hunk-actions button.ok:hover { background: #34a853 !important; }
+.hunk-zone .hunk-actions button.no { background: transparent !important; color: #c7c7cc !important; }
+.hunk-zone .hunk-actions button.no:hover { background: rgb(255 69 58 / 0.2) !important; color: #ff8a80 !important; }
+.hunk-actions kbd { font: 500 10px/1 -apple-system, system-ui, sans-serif; opacity: 0.6; }

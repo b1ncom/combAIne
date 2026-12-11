@@ -128,6 +128,8 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
   const zones = useRef<string[]>([])
   const decos = useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const unsaved = useRef(new Set<string>())
+  // что с ручной правкой открытого файла: ждёт записи, записана или запись не удалась
+  const [saved, setSaved] = useState<'' | 'dirty' | 'saved' | 'failed'>('')
   const reloadRef = useRef<() => Promise<unknown>>(async () => {})
   const state = useRef({ files: [] as DiffFile[], open: null as string | null, running: false })
   const running = task.status === 'running'
@@ -185,7 +187,10 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
 
   reloadRef.current = reload
   const editable = !running && !!task.run?.worktree
+  const editableRef = useRef(editable)
+  editableRef.current = editable
   useEffect(() => editor.current?.updateOptions({ readOnly: !editable }), [editable, open])
+  useEffect(() => setSaved(''), [open])
 
   useEffect(() => {
     if (!host.current) return
@@ -197,22 +202,42 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
       gotoLocation: { multiple: 'goto', multipleDefinitions: 'goto' }, stickyScroll: { enabled: true },
     })
     editor.current = ed
+    ed.updateOptions({ readOnly: !editableRef.current })
     decos.current = ed.createDecorationsCollection()
     // правки руками сохраняются сами в рабочую копию агента; после сохранения разница с базой пересчитывается
     const timers = new Map<string, ReturnType<typeof setTimeout>>()
     const save = (p: string) => {
       const m = monaco.editor.getModel(uriOf(p))
       if (!m) return
-      code({ op: 'write', path: p, content: m.getValue() }).then(() => (unsaved.current.delete(p), reloadRef.current())).catch((e: any) => toast(e.message))
+      const sent = m.getAlternativeVersionId()
+      code({ op: 'write', path: p, content: m.getValue() })
+        .then(() => {
+          // пока запись шла, могли напечатать ещё: тогда файл остаётся несохранённым до следующей записи
+          if (m.getAlternativeVersionId() !== sent) return
+          unsaved.current.delete(p)
+          if (ed.getModel() === m) setSaved('saved')
+          reloadRef.current()
+        })
+        .catch((e: any) => (ed.getModel() === m && setSaved('failed'), toast(e.message)))
     }
     const typed = ed.onDidChangeModelContent((e) => {
       const m = ed.getModel()
       if (e.isFlush || !m) return
       const p = pathOf(m.uri)
       unsaved.current.add(p)
+      setSaved('dirty')
       clearTimeout(timers.get(p))
       timers.set(p, setTimeout(() => save(p), 700))
     })
+    // ⌘Y и ⌘N принимают и отклоняют правку под курсором, а если курсор не в правке — ближайшую ниже
+    const onHunk = (kind: 'accept' | 'reject') => {
+      const line = ed.getPosition()?.lineNumber ?? 1
+      const list = hunksRef.current
+      const h = list.find((x) => line > x.b0 && line <= Math.max(x.b1, x.b0 + 1)) ?? list.find((x) => x.b0 + 1 >= line) ?? list.at(-1)
+      if (h && editableRef.current) applyRef.current(kind, h)
+    }
+    ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyY, () => onHunk('accept'))
+    ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyN, () => onHunk('reject'))
     ed.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       const m = ed.getModel()
       if (m) (clearTimeout(timers.get(pathOf(m.uri))), save(pathOf(m.uri)))
@@ -279,6 +304,7 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
       toast(e.message)
     }
   }
+  const hunksRef = useRef<{ a0: number; a1: number; b0: number; b1: number }[]>([])
   const applyRef = useRef(apply)
   applyRef.current = apply
   const discuss = (h: Hunk) => {
@@ -304,6 +330,7 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
     const before = file.before.split('\n')
     const hunks = file.status === 'D' ? [{ a0: 0, a1: before.length, b0: 0, b1: 0 }] : diffLines(before, file.after.split('\n'))
     setHunkCount(hunks.length)
+    hunksRef.current = hunks
     const lang = languageFor(file.path)
     const lh = 19
     decos.current?.set(hunks.filter((h) => h.b1 > h.b0).map((h) => ({ range: new monaco.Range(h.b0 + 1, 1, h.b1, 1), options: { isWholeLine: true, className: 'hunk-add', linesDecorationsClassName: 'hunk-add-bar', overviewRuler: { color: '#30d15880', position: monaco.editor.OverviewRulerLane.Full } } })))
@@ -314,17 +341,25 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
         dom.style.zIndex = '10'
         const bar = document.createElement('div')
         bar.className = 'hunk-bar'
-        const btn = (label: string, cls: string, fn: () => void) => {
+        const group = document.createElement('div')
+        group.className = 'hunk-actions'
+        const btn = (label: string, cls: string, key: string, fn: () => void) => {
           const b = document.createElement('button')
-          b.textContent = label
           b.className = cls
+          b.append(label)
+          if (key) {
+            const k = document.createElement('kbd')
+            k.textContent = key
+            b.append(k)
+          }
           b.onmousedown = (e) => e.stopPropagation()
           b.onclick = (e) => (e.stopPropagation(), fn())
-          bar.appendChild(b)
+          group.appendChild(b)
         }
-        btn(tr('Принять'), 'ok', () => applyRef.current('accept', h))
-        btn(tr('Отклонить'), 'no', () => applyRef.current('reject', h))
-        btn(tr('Обсудить'), '', () => discussRef.current(h))
+        btn(tr('Принять'), 'ok', '⌘Y', () => applyRef.current('accept', h))
+        btn(tr('Отклонить'), 'no', '⌘N', () => applyRef.current('reject', h))
+        btn(tr('Обсудить'), '', '', () => discussRef.current(h))
+        bar.appendChild(group)
         dom.appendChild(bar)
         const removed = before.slice(h.a0, h.a1)
         if (removed.length) {
@@ -482,7 +517,8 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
           <div className="code-path">
             <button className="icon" title={tr('Назад')} disabled={!trail.length} onClick={back}><ArrowLeft size={14} /></button>
             <span>{open ?? ''}</span>
-            {open && !editable && <small>{running ? tr('агент работает, только чтение') : tr('только чтение')}</small>}
+            {open && !editable && <small>{running ? tr('агент работает, только чтение') : tr('только чтение: у задачи нет рабочей копии')}</small>}
+            {open && editable && saved && <small className={'save-state ' + saved}>{saved === 'dirty' ? tr('сохраняю…') : saved === 'saved' ? tr('сохранено') : tr('не сохранилось')}</small>}
             <span className="grow" />
             {file && !file.skipped && hunkCount > 0 && (
               <>

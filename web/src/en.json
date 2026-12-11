@@ -413,5 +413,9 @@
  "{key} — номер тикета, {slug} — название, {id} — номер задачи, {date} — день-месяц-год": "{key} is the ticket number, {slug} the title, {id} the task number, {date} day-month-year",
  "Очистить": "Clear",
  "Файлы ·": "Files ·",
- "Ничего не найдено": "Nothing found"
+ "Ничего не найдено": "Nothing found",
+ "только чтение: у задачи нет рабочей копии": "read-only: this task has no working copy",
+ "сохраняю…": "saving…",
+ "сохранено": "saved",
+ "не сохранилось": "not saved"
 }
