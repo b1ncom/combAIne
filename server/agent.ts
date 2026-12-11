@@ -199,6 +199,18 @@ export function attachLinks(task: Task, text: string) {
   if (added) touch()
   return added
 }
+/** Ссылка на MR или PR из самой задачи (название, описание, источник) попадает в шапку сразу, без участия агента. */
+export const attachTaskLinks = (task: Task) => attachLinks(task, `${task.title}\n${task.body ?? ''}\n${task.source?.url ?? ''}`)
+bus.on('taskCreated', (t: Task) => attachTaskLinks(t))
+if (!process.env.COMBAINE_CHECK) for (const t of data.tasks) if (['inbox', 'queue', 'review', 'running'].includes(t.status)) attachTaskLinks(t)
+
+const REVIEW_RULE = `## Ревью чужого MR
+- Замечания оставляй в самом MR черновиком: в GitLab это draft notes, в GitHub — комментарии неотправленного ревью (pending review). Привязывай каждое к файлу и строке, к которым оно относится; общее замечание — черновиком без строки.
+- Черновики видит только владелец, пока сам не отправит ревью. Поэтому оставлять их можно без отдельного разрешения. Отправлять ревью, ставить аппрув, писать обычные комментарии и что-то менять в MR нельзя.
+- Пиши черновики так, как написал бы их владелец автору MR: по делу, на «ты», без вступлений.
+- В ответе перечисли, какие черновики оставил (файл:строка и суть), и отдельной строкой дай ссылку на MR.
+- Если инструмента для черновиков нет или он не работает, напиши это первой строкой, а замечания дай в ответе текстом, готовым к вставке.`
+
 // задачи, по которым MR создали раньше: ссылки достаём из уже записанных разговоров
 if (!process.env.COMBAINE_CHECK) for (const t of data.tasks) if (!t.links && ['queue', 'review', 'running', 'done'].includes(t.status)) for (const e of readLog(t.id)) if (e.k === 'text' || e.k === 'result') attachLinks(t, e.text)
 
@@ -220,6 +232,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
     if (task.projectId) sameDir = false
   }
   // разговор продолжает тот агент, который его начал, а не агент «по умолчанию»
+  attachTaskLinks(task)
   const agent = (opts.agentId && data.agents.find((a) => a.id === opts.agentId)) || (resume && data.agents.find((a) => a.id === task.run?.agentId)) || agentFor(task)
   if (!agent) throw new Error(tr('Нет ни одного агента. Создайте его на вкладке «Агенты».'))
   const { autonomy } = agent
@@ -256,7 +269,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
     ? '## Тесты\nТы отвечаешь за тесты: пиши и правь их. Код вне тестов меняй, только если без этого тест написать нельзя, и скажи об этом в итоге.'
     : '## Тесты\nТесты не добавляй и не меняй: такие правки откатываются автоматически. Если тест нужно написать или он устарел из-за нового поведения, не обходи его, а напиши в итоге отдельной строкой «Нужны тесты: что именно». После твоей работы приложение само запускает сборку и тесты.'
   const pack = resume ? '' : contextPack(task)
-  const access = accessNote(agent)
+  const access = accessNote(agent) + (task.type === 'review' ? `\n\n${REVIEW_RULE}` : '')
   const stepHead = opts.step ? `# Твой шаг: ${opts.step.name}\nТы один из шагов пайплайна по этой задаче. Сделай только свой шаг и закончи: что дальше, решит схема по твоему итоговому сообщению. Поэтому в конце ясно напиши, чем закончилось (что сделано, что найдено, что не получилось).\n\n## Задание шага\n${opts.step.prompt.trim() || 'Сделай задачу, описанную ниже.'}\n\n${opts.step.before ? `## Что сделали предыдущие шаги\n${opts.step.before}\n\n` : ''}` : ''
   const prompt = resume ? opts.message! + (access ? `\n\n${access}` : '') : stepHead + (opts.message ? `# Поручение\n${opts.message}\n\nЭто прямое поручение владельца, оно главнее всего остального в этом сообщении. Сделай именно его. Задача, план и справка ниже — контекст, который помогает понять, о чём речь; если они расходятся с поручением, прав владелец. Если выполнить поручение нечем (нет доступа или инструмента), скажи об этом первой строкой ответа и не подменяй его другой работой.\n\n` : '') + firstPrompt(task, !!run.repo, agent) + (task.plan?.text && task.plan.status !== 'drafting' ? `\n\n## План, который ты предложил\nЭто твой первый ответ по задаче: ты изучил источник и код и предложил такой план. Владелец его прочитал.${opts.message ? ' Его поручение выше — это ответ на план: если оно что-то в нём меняет или сужает, делай так, как сказал владелец.' : ' Возражений не было: работай по нему.'} Если по ходу план оказался неверным, остановись и объясни.\n${task.plan.text}` : '') + (testRule ? `\n\n${testRule}` : '') + `\n\n${statePrompt(task.id)}` + (access ? `\n\n${access}` : '') + (pack ? `\n\n${pack}` : '')
   const args = [
