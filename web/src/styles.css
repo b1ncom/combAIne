@@ -893,3 +893,13 @@ textarea.prompt.rules { min-height: 260px; }
 .hunk-zone .hunk-actions button.no { background: transparent !important; color: #c7c7cc !important; }
 .hunk-zone .hunk-actions button.no:hover { background: rgb(255 69 58 / 0.2) !important; color: #ff8a80 !important; }
 .hunk-actions kbd { font: 500 10px/1 -apple-system, system-ui, sans-serif; opacity: 0.6; }
+
+/* кнопки правки как в Cursor: отдельные полупрозрачные плашки без общей подложки */
+.hunk-actions { gap: 5px; padding: 0; background: none; box-shadow: none; border-radius: 0; }
+.hunk-zone .hunk-actions button { height: 19px !important; padding: 0 7px; gap: 5px; border-radius: 4px; font: 500 11px/19px -apple-system, system-ui, sans-serif; background: rgb(255 255 255 / 0.07) !important; color: rgb(235 235 245 / 0.72) !important; box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.1) !important; backdrop-filter: blur(6px); }
+.hunk-zone .hunk-actions button:hover { background: rgb(255 255 255 / 0.14) !important; color: #fff !important; }
+.hunk-zone .hunk-actions button.ok { background: rgb(48 209 88 / 0.2) !important; color: #86e8a4 !important; box-shadow: inset 0 0 0 0.5px rgb(48 209 88 / 0.38) !important; }
+.hunk-zone .hunk-actions button.ok:hover { background: rgb(48 209 88 / 0.34) !important; color: #c9f7d6 !important; }
+.hunk-zone .hunk-actions button.no { background: rgb(255 255 255 / 0.07) !important; color: rgb(235 235 245 / 0.72) !important; }
+.hunk-zone .hunk-actions button.no:hover { background: rgb(255 69 58 / 0.24) !important; color: #ffb0a8 !important; box-shadow: inset 0 0 0 0.5px rgb(255 69 58 / 0.4) !important; }
+.hunk-actions kbd { background: none; border: 0; padding: 0; box-shadow: none; font: 400 10px/1 -apple-system, system-ui, sans-serif; opacity: 0.55; color: inherit; }
