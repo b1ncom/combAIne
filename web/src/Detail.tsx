@@ -2,7 +2,7 @@ import { LOCALE, tr } from './i18n.ts'
 import { PluginPanels } from './plugins.tsx'
 import type { ReactNode } from 'react'
 import { Trash2, X } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { act, api, AUTONOMY, AUTONOMY_HINT, bus, duration, MODELS, PRIORITIES, SOURCES, toast, TYPES, type LogEvent, type State, type Task } from './api.ts'
 import { Md } from './Md.tsx'
 
@@ -79,9 +79,20 @@ export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & 
     bus.addEventListener('log', on)
     return () => ((alive = false), bus.removeEventListener('log', on))
   }, [task.id, task.run?.startedAt])
-  useEffect(() => {
-    if (open && task.status === 'running') end.current?.closest('.detail-body, .chat')?.scrollTo({ top: 1e9 })
-  }, [events.length, open, task.status])
+  // разговор открывается на последнем сообщении; дальше прокрутка идёт за новыми, пока читатель сам не ушёл вверх
+  const opened = useRef('')
+  useLayoutEffect(() => {
+    const box = end.current?.closest<HTMLElement>('.detail-body, .chat')
+    if (!open || !box || !events.length) return
+    const first = opened.current !== task.id
+    const nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 240
+    if (first || nearEnd) {
+      opened.current = task.id
+      box.scrollTop = box.scrollHeight
+      // картинки и таблицы дорисовываются позже: ещё раз после раскладки
+      if (first) requestAnimationFrame(() => (box.scrollTop = box.scrollHeight))
+    }
+  }, [events.length, open, task.id])
   if (!open) return null
   const isPrompt = (e: LogEvent, i: number) => e.k === 'user' && (e.name === 'prompt' || (i === 0 && !task.id.startsWith('chat-') && e.text.includes('\n## ')))
   const one = (e: LogEvent, i: number) =>
