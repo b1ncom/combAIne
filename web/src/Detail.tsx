@@ -81,18 +81,24 @@ export function Log({ task, open, chat }: { task: Pick<Task, 'id' | 'status'> & 
   }, [task.id, task.run?.startedAt])
   // разговор открывается на последнем сообщении; дальше прокрутка идёт за новыми, пока читатель сам не ушёл вверх
   const opened = useRef('')
+  const seen = useRef({ n: 0, status: '' })
   useLayoutEffect(() => {
     const box = end.current?.closest<HTMLElement>('.detail-body, .chat')
-    if (!open || !box || !events.length) return
-    const first = opened.current !== task.id
+    if (!open || !box) return
+    const first = opened.current !== task.id && events.length > 0
+    // своё сообщение и начало работы агента всегда показываем: строка «работает…» стоит в самом низу
+    const mine = events.length > seen.current.n && events.at(-1)?.k === 'user'
+    const started = task.status === 'running' && seen.current.status !== 'running'
     const nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 240
-    if (first || nearEnd) {
-      opened.current = task.id
-      box.scrollTop = box.scrollHeight
-      // картинки и таблицы дорисовываются позже: ещё раз после раскладки
-      if (first) requestAnimationFrame(() => (box.scrollTop = box.scrollHeight))
-    }
-  }, [events.length, open, task.id])
+    seen.current = { n: events.length, status: task.status }
+    if (!(first || mine || started || nearEnd)) return
+    if (first) opened.current = task.id
+    const down = () => (box.scrollTop = box.scrollHeight)
+    down()
+    // картинки, таблицы и поле ввода меняют высоту позже: ещё раз после раскладки
+    requestAnimationFrame(down)
+    if (first || mine || started) setTimeout(down, 120)
+  }, [events.length, open, task.id, task.status])
   if (!open) return null
   const isPrompt = (e: LogEvent, i: number) => e.k === 'user' && (e.name === 'prompt' || (i === 0 && !task.id.startsWith('chat-') && e.text.includes('\n## ')))
   const one = (e: LogEvent, i: number) =>

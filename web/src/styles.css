@@ -908,3 +908,5 @@ textarea.prompt.rules { min-height: 260px; }
 .hunk-zone .hunk-actions button, .hunk-zone .hunk-actions button:hover, .hunk-zone .hunk-actions button.ok, .hunk-zone .hunk-actions button.no, .hunk-zone .hunk-actions button.no:hover { box-shadow: none !important; }
 .hunk-zone .hunk-actions button.no { background: rgb(255 69 58 / 0.18) !important; color: #ff9a91 !important; }
 .hunk-zone .hunk-actions button.no:hover { background: rgb(255 69 58 / 0.32) !important; color: #ffd0cb !important; }
+
+.code-chat .chat { padding-bottom: 18px; }
