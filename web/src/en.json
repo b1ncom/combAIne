@@ -423,7 +423,6 @@
  "Исправить": "Edit",
  "Не получилось скопировать": "Could not copy",
  "Отправить": "Send",
- "Исправляю своё сообщение «{0}»:\n{1}": "Correcting my message “{0}”:\n{1}",
  "в очереди: уйдёт, когда агент закончит": "queued: goes out when the agent finishes",
  "Убрать из очереди": "Remove from queue",
  "Агент работает. Сообщение встанет в очередь": "The agent is working. Your message will be queued",

@@ -102,13 +102,11 @@ function MsgEditor({ initial, onSave, onCancel }: { initial: string; onSave: (te
   )
 }
 
-const cut = (s: string, n = 80) => { const one = s.replace(/\s+/g, ' ').trim(); return one.length > n ? one.slice(0, n - 1) + '…' : one }
-
-export function Log({ task, open, chat, queue, onQueue, onSend }: {
+export function Log({ task, open, chat, queue, onQueue, onEdit }: {
   task: Pick<Task, 'id' | 'status'> & { run?: { startedAt: number } }; open: boolean; chat?: boolean
   /** сообщения, ждущие конца работы агента */ queue?: string[]
   /** исправить или убрать сообщение из очереди: пустой текст убирает */ onQueue?: (index: number, text: string) => void
-  /** отправить новое сообщение: им исправляются уже отправленные */ onSend?: (text: string) => void
+  /** исправить отправленное сообщение: агент останавливается, исправленный текст уходит вместо старого */ onEdit?: (index: number, text: string) => void
 }) {
   const [events, setEvents] = useState<LogEvent[]>([])
   const [editing, setEditing] = useState<string | null>(null)
@@ -144,20 +142,22 @@ export function Log({ task, open, chat, queue, onQueue, onSend }: {
     if (first || mine || started) setTimeout(down, 120)
   }, [events.length, open, task.id, task.status, queue?.length])
   if (!open) return null
+  // исправленные сообщения: старый текст не показываем, отметка о правке тоже не видна
+  const edited = new Set(events.filter((e) => e.k === 'system' && e.name === 'edited').map((e) => Number(e.text)))
   const isPrompt = (e: LogEvent, i: number) => e.k === 'user' && (e.name === 'prompt' || (i === 0 && !task.id.startsWith('chat-') && e.text.includes('\n## ')))
   const one = (e: LogEvent, i: number) =>
     e.k === 'tool' ? <div key={i} className="log-tool"><b>{e.name}</b> {e.text}</div>
     : isPrompt(e, i) ? <details key={i} className="log-user"><summary>{tr('Задание агенту')}</summary><pre>{e.text}</pre></details>
     : e.k === 'user' ? (
       editing === `e${i}`
-        ? <MsgEditor key={i} initial={e.text} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onSend!(tr('Исправляю своё сообщение «{0}»:\n{1}', cut(e.text), t)))} />
-        : <div key={i} className="msg-me"><div className="log-me">{e.text}</div><MsgActions text={e.text} onEdit={onSend ? () => setEditing(`e${i}`) : undefined} /></div>
+        ? <MsgEditor key={i} initial={e.text} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onEdit!(i, t))} />
+        : <div key={i} className="msg-me"><div className="log-me">{e.text}</div><MsgActions text={e.text} onEdit={onEdit ? () => setEditing(`e${i}`) : undefined} /></div>
     )
     : e.k === 'error' ? <div key={i} className="log-error">{e.text}</div>
     : e.k === 'system' ? <div key={i} className="log-system">{e.text}</div>
     : e.k === 'result' ? null
     : <div key={i} className="log-text"><Md text={e.text} /></div>
-  if (!chat) return <div className="log">{events.map(one)}{task.status === 'running' && <div className="log-system live">{tr('работает…')}</div>}<div ref={end} /></div>
+  if (!chat) return <div className="log">{events.map((e, i) => (e.k === 'system' && e.name === 'edited') || (e.k === 'user' && edited.has(i)) ? null : one(e, i))}{task.status === 'running' && <div className="log-system live">{tr('работает…')}</div>}<div ref={end} /></div>
 
   // В чате от агента остаётся только ответ: ход работы (инструменты, промежуточные реплики, задание) свёрнут в одну строку.
   type Turn = { who?: string; work: [LogEvent, number][]; answer?: LogEvent }
@@ -192,6 +192,7 @@ export function Log({ task, open, chat, queue, onQueue, onSend }: {
     if (t.who) shown = t.who
   }
   events.forEach((e, i) => {
+    if ((e.k === 'system' && e.name === 'edited') || (e.k === 'user' && edited.has(i))) return
     if (e.k === 'system' && e.name === 'agent') return flush(false), void (who = e.text)
     // ошибки отдельных команд — часть хода работы, а не ответ
     if (isPrompt(e, i) || e.k === 'tool' || e.k === 'text' || (e.k === 'error' && turn)) return void (turn ??= { who, work: [] }).work.push([e, i])

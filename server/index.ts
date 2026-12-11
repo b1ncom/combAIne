@@ -17,7 +17,7 @@ import { calendarStatus, scheduleCalendar, syncCalendar } from './ical.ts'
 import { collect, collecting, refreshConnectors, schedule, DEFAULT_RULES } from './collect.ts'
 import { commitAndDetach, diff, discard, git, isRepo } from './git.ts'
 import { execFile } from 'node:child_process'
-import { data, flush, getTask, newId, note, onChange, resolveModel, sourceKey, touch, type Task, type Run, bus } from './store.ts'
+import { data, flush, getTask, newId, note, onChange, resolveModel, sourceKey, touch, type Task, bus } from './store.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.PORT || 4317)
@@ -188,6 +188,26 @@ route('POST', '/api/tasks/:id/run', ({ body, params }) => {
   return t
 })
 
+// Правка своего сообщения: агент останавливается, исправленный текст уходит вместо старого.
+// Старое сообщение в разговоре скрывается отметкой «edited» с его номером.
+route('POST', '/api/tasks/:id/edit', ({ body, params }) => {
+  const t = need(params[0])
+  const text = String(body.text ?? '').trim().slice(0, 20000)
+  if (!text) throw new HttpError(400, tr('Пустое сообщение'))
+  if (Number.isInteger(body.index)) logEvent(t.id, 'system', String(body.index), 'edited')
+  if (t.status === 'running' && !sending.has(t.id)) {
+    // уйдёт сразу после остановки, первым в очереди
+    ;(t.queue ??= []).unshift(text)
+    touch()
+    stopRun(t, true)
+    return t
+  }
+  if (busyTask(t)) return ((t.queue ??= []).unshift(text), touch(), t)
+  logEvent(t.id, 'user', text)
+  sendToTask(t, text, undefined, true)
+  return t
+})
+
 route('PATCH', '/api/tasks/:id/queue', ({ body, params }) => {
   const t = need(params[0])
   const i = Number(body.index)
@@ -200,14 +220,25 @@ route('PATCH', '/api/tasks/:id/queue', ({ body, params }) => {
   return t
 })
 
-// агент закончил: накопившиеся сообщения уходят ему одним сообщением. После остановки владельцем — ждут его следующего сообщения.
-bus.on('runDone', (t: Task, run: Run) => setTimeout(() => {
-  if (!t.queue?.length || busyTask(t) || run.status === 'stopped') return
+// агент закончил или его остановили: накопившиеся сообщения уходят ему одним сообщением
+bus.on('runDone', (t: Task) => setTimeout(() => {
+  if (!t.queue?.length || busyTask(t)) return
   const queued = t.queue
   t.queue = undefined
   for (const q of queued) logEvent(t.id, 'user', q)
   sendToTask(t, queued.join('\n\n'), undefined, true)
 }, 100))
+
+route('POST', '/api/chief/chats/:id/edit', ({ body, params }) => {
+  const c = data.chats.find((x) => x.id === params[0])
+  if (!c) throw new HttpError(404, tr('Разговор не найден'))
+  const text = String(body.text ?? '').trim().slice(0, 20000)
+  if (!text) throw new HttpError(400, tr('Пустое сообщение'))
+  if (Number.isInteger(body.index)) logEvent('chat-' + c.id, 'system', String(body.index), 'edited')
+  if (chiefBusy().includes(c.id)) return ((c.queue ??= []).unshift(text), touch(), chiefStop(c.id, true), c)
+  chiefSend(text, c.id)
+  return c
+})
 
 route('PATCH', '/api/chief/chats/:id/queue', ({ body, params }) => {
   const c = data.chats.find((x) => x.id === params[0])

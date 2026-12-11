@@ -52,7 +52,7 @@ export function Chat({ state }: { state: State }) {
           {chat ? (
             <Log task={{ id: 'chat-' + chat.id, status: busy ? 'running' : 'done' }} open chat queue={chat.queue}
               onQueue={(index, text) => act('PATCH', `/chief/chats/${chat.id}/queue`, { index, text })}
-              onSend={(t) => send(t)} />
+              onEdit={(index, text) => act('POST', `/chief/chats/${chat.id}/edit`, { index, text })} />
           ) : (
             <div className="starters">
               <h1>{tr('Главный агент')}</h1>

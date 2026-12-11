@@ -88,8 +88,6 @@ function snapshot() {
   ].join('\n\n')
 }
 
-/** разговоры, остановленные владельцем: их очередь ждёт следующего сообщения */
-const stopped = new Set<string>()
 export function chiefSend(text: string, chatId?: string, logged = false) {
   let chat = data.chats.find((c) => c.id === chatId)
   if (!chat) {
@@ -98,7 +96,6 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
   }
   // пока агент отвечает, новые сообщения ждут в очереди и уходят, когда он закончит
   if (procs.has(chat.id)) return ((chat.queue ??= []).push(text.slice(0, 20000)), touch(), chat)
-  stopped.delete(chat.id)
   fs.mkdirSync(CWD, { recursive: true })
   const chief = chat
   const id = logId(chat.id)
@@ -157,7 +154,7 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
     if (err || (!answered && stderr.trim())) logEvent(id, 'error', err || stderr.trim())
     chief.updatedAt = Date.now()
     touch()
-    if (chief.queue?.length && !stopped.has(chief.id)) {
+    if (chief.queue?.length) {
       const queued = chief.queue
       chief.queue = undefined
       for (const q of queued) logEvent(id, 'user', q)
@@ -169,11 +166,11 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
   return chat
 }
 
-export function chiefStop(chatId?: string) {
+/** resend: остановка ради правки сообщения — очередь уходит сразу после остановки */
+export function chiefStop(chatId?: string, resend = false) {
   for (const [id, proc] of procs) {
     if (chatId && id !== chatId) continue
-    logEvent(logId(id), 'system', tr('Остановлено'))
-    stopped.add(id)
+    if (!resend) logEvent(logId(id), 'system', tr('Остановлено'))
     proc.kill('SIGTERM')
   }
 }

@@ -133,7 +133,7 @@ export function Work({ state }: { state: State }) {
             )}
             <Log task={isRunning ? { ...task, status: 'running' } : task} open chat queue={task.queue}
               onQueue={(index, text) => act('PATCH', `/tasks/${task.id}/queue`, { index, text })}
-              onSend={(message) => act('POST', `/tasks/${task.id}/run`, { message })} />
+              onEdit={(index, text) => act('POST', `/tasks/${task.id}/edit`, { index, text })} />
             {run?.error && !isRunning && <div className="log-error">{run.error}</div>}
             {task.subtasks && task.subtasks.length > 0 && (
               <ol className="subtasks">

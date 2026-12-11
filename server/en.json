@@ -154,5 +154,6 @@
  " и ещё {0}": " and {0} more",
  "Проверка не прошла: {0}\n{1}": "Check failed: {0}\n{1}",
  "Не получилось передать сообщение агенту: {0}": "Could not pass the message to the agent: {0}",
- "Этого сообщения уже нет в очереди": "This message is no longer in the queue"
+ "Этого сообщения уже нет в очереди": "This message is no longer in the queue",
+ "Разговор не найден": "Conversation not found"
 }

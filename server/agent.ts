@@ -322,7 +322,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
       touch()
     } else if (e.type === 'user') {
       for (const b of Array.isArray(e.message?.content) ? e.message.content : []) {
-        if (b.type === 'tool_result' && b.is_error) {
+        if (b.type === 'tool_result' && b.is_error && run.status !== 'stopped') {
           const text = typeof b.content === 'string' ? b.content : (b.content ?? []).map((c: any) => c.text ?? '').join('\n')
           log(task, 'error', /^Permission for this tool use was denied/.test(text) ? tr('Команда отклонена: в этом режиме автономности она требует подтверждения.') : text.slice(0, 600))
         }
@@ -420,11 +420,12 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
   child.on('close', () => finish())
 }
 
-export function stopRun(task: Task) {
+/** quiet: остановка ради исправленного сообщения, строку «Остановлено» не пишем */
+export function stopRun(task: Task, quiet = false) {
   const child = procs.get(task.id)
   if (!child || !task.run) return
   task.run.status = 'stopped'
-  log(task, 'system', tr('Остановлено владельцем'))
+  if (!quiet) log(task, 'system', tr('Остановлено владельцем'))
   child.kill('SIGTERM')
 }
 

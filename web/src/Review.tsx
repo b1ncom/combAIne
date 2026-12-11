@@ -536,7 +536,7 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
         <aside className="code-chat">
           <div className="chat"><Log task={task} open chat queue={task.queue}
             onQueue={(index, text) => act('PATCH', `/tasks/${task.id}/queue`, { index, text })}
-            onSend={(message) => act('POST', `/tasks/${task.id}/run`, { message })} /></div>
+            onEdit={(index, text) => act('POST', `/tasks/${task.id}/edit`, { index, text })} /></div>
           <div className="composer-box">
             <textarea ref={chatBox} value={draft} placeholder={running ? tr('Агент работает. Сообщение встанет в очередь') : tr('Обсудить с агентом')} onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())} />
