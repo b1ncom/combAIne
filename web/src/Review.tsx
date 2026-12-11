@@ -21,6 +21,16 @@ import { Log } from './Detail.tsx'
 type Hunk = { a0: number; a1: number; b0: number; b1: number }
 type Hit = { path: string; line: number; col: number; text: string }
 
+/** Строка результата без отступа, с подсвеченным совпадением. Длинное начало строки обрезается, чтобы совпадение было видно. */
+function markHit(text: string, q: string) {
+  const t = text.trim()
+  const i = t.toLowerCase().indexOf(q.toLowerCase())
+  if (i < 0) return t
+  // режем по границе слова, чтобы строка не начиналась с обрывка
+  const from = i > 28 ? Math.max(t.lastIndexOf(' ', i - 10) + 1, i - 40) : 0
+  return <>{from ? '…' : ''}{t.slice(from, i)}<mark>{t.slice(i, i + q.length)}</mark>{t.slice(i + q.length)}</>
+}
+
 /** Построчное сравнение (Майерс): куски, где старый и новый текст расходятся. */
 function diffLines(a: string[], b: string[]): Hunk[] {
   let s = 0
@@ -352,8 +362,16 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
       if ((e.metaKey || e.ctrlKey) && (e.shiftKey ? e.code === 'KeyF' : e.code === 'KeyP')) {
         e.preventDefault()
         e.stopPropagation()
+        if (e.shiftKey) {
+          // ⇧⌘F с выделенным словом сразу ищет его: сначала выделение в редакторе, потом на странице
+          const ed = editor.current
+          const sel = ed?.getSelection()
+          const picked = (sel && !sel.isEmpty() ? ed!.getModel()?.getValueInRange(sel) : '') || window.getSelection()?.toString() || ''
+          const word = picked.trim()
+          if (word && !word.includes('\n') && word.length <= 120) setFilter(word)
+        }
         searchBox.current?.focus()
-        searchBox.current?.select()
+        setTimeout(() => searchBox.current?.select(), 0)
       }
     }
     window.addEventListener('keydown', onKey, true)
@@ -423,7 +441,7 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
         {files && files.length > 0 && <span className="code-count">{tr('Правки в')}{' '}{files.length} {files.length === 1 ? tr('файле') : tr('файлах')}</span>}
         {task.status === 'review' && task.run?.worktree && files && files.length > 0 && <button className="primary" onClick={commit}><Check size={15} />{tr('Принять всё и закоммитить')}</button>}
       </header>
-      <div className="code-main">
+      <div className={'code-main' + (q ? ' searching' : '')}>
         <aside className="code-tree">
           {files && files.length > 0 && (
             <>
@@ -432,17 +450,27 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
             </>
           )}
           <div className="nav-label">{tree ? tree.root || tr('Проект') : tr('Загружаю…')}</div>
-          <input ref={searchBox} value={filter} placeholder={tr('Поиск по файлам и тексту  ⇧⌘F')} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setFilter(''))} />
+          <div className="code-search">
+            <input ref={searchBox} value={filter} placeholder={tr('Поиск по файлам и тексту  ⇧⌘F')} onChange={(e) => setFilter(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') { e.stopPropagation(); setFilter('') }
+                const first = inText?.q === filter.trim() ? inText.hits[0] : undefined
+                if (e.key === 'Enter') first ? show(first.path, first.line, first.col) : found[0] && show(found[0])
+              }} />
+            {filter && <button className="code-search-x" title={tr('Очистить')} onClick={() => (setFilter(''), searchBox.current?.focus())}>×</button>}
+          </div>
           {q ? (
             <>
+              {found.length > 0 && <div className="nav-label">{tr('Файлы ·')}{' '}{found.length}</div>}
               {found.slice(0, 12).map((p) => fileRow(p, 0, true))}
+              {inText && inText.q === filter.trim() && !inText.hits.length && !found.length && <div className="hit-none">{tr('Ничего не найдено')}</div>}
               {inText && inText.q === filter.trim() && (
                 <>
                   <div className="nav-label">{tr('В тексте ·')}{' '}{inText.hits.length}{inText.more ? '+' : ''}</div>
                   {inText.hits.map((h, i) => (
                     <div key={i} className="hit-group">
-                      {h.path !== inText.hits[i - 1]?.path && <div className="hit-file" title={h.path}>{h.path}</div>}
-                      <button className="tree-row hit" onClick={() => show(h.path, h.line, h.col)} title={h.text}><span className="hit-line">{h.line}</span><span className="tree-name">{h.text}</span></button>
+                      {h.path !== inText.hits[i - 1]?.path && <div className="hit-file" title={h.path}><b>{h.path.split('/').pop()}</b><span>{h.path.split('/').slice(0, -1).join('/')}</span></div>}
+                      <button className="tree-row hit" onClick={() => show(h.path, h.line, h.col)} title={h.text.trim()}><span className="hit-line">{h.line}</span><span className="tree-name">{markHit(h.text, inText.q)}</span></button>
                     </div>
                   ))}
                 </>

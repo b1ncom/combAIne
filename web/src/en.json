@@ -410,5 +410,8 @@
  "Управляет браузером": "Controls the browser",
  "Агент видит и нажимает в вашем Chrome через расширение Claude in Chrome": "The agent sees and clicks in your Chrome through the Claude in Chrome extension",
  "Имя ветки агента": "Agent branch name",
- "{key} — номер тикета, {slug} — название, {id} — номер задачи, {date} — день-месяц-год": "{key} is the ticket number, {slug} the title, {id} the task number, {date} day-month-year"
+ "{key} — номер тикета, {slug} — название, {id} — номер задачи, {date} — день-месяц-год": "{key} is the ticket number, {slug} the title, {id} the task number, {date} day-month-year",
+ "Очистить": "Clear",
+ "Файлы ·": "Files ·",
+ "Ничего не найдено": "Nothing found"
 }
