@@ -260,6 +260,7 @@ route('PATCH', '/api/settings', ({ body }) => {
     body.calendarUrl = url || undefined
     if (!url) (data.events = []), Object.assign(calendarStatus, { at: undefined, error: undefined })
   }
+  if ('branchTemplate' in body) body.branchTemplate = String(body.branchTemplate ?? '').replace(/[^A-Za-z0-9._\/{}-]/g, '').slice(0, 80) || undefined
   if ('agentNote' in body) body.agentNote = String(body.agentNote ?? '').slice(0, 4000).trim() || undefined
   if ('lang' in body) body.lang = body.lang === 'en' ? 'en' : 'ru'
   if ('meetingSource' in body && !MEETING_SOURCES[body.meetingSource]) throw new HttpError(400, tr('Неизвестный сервис записи встреч'))

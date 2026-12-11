@@ -408,5 +408,7 @@
  "Памятка агентам": "Note to all agents",
  "Что каждый агент должен знать о ваших инструментах и правилах: где логи, как выкатывать, чего не трогать.": "What every agent should know about your tools and rules: where the logs are, how to deploy, what not to touch.",
  "Управляет браузером": "Controls the browser",
- "Агент видит и нажимает в вашем Chrome через расширение Claude in Chrome": "The agent sees and clicks in your Chrome through the Claude in Chrome extension"
+ "Агент видит и нажимает в вашем Chrome через расширение Claude in Chrome": "The agent sees and clicks in your Chrome through the Claude in Chrome extension",
+ "Имя ветки агента": "Agent branch name",
+ "{key} — номер тикета, {slug} — название, {id} — номер задачи, {date} — день-месяц-год": "{key} is the ticket number, {slug} the title, {id} the task number, {date} day-month-year"
 }

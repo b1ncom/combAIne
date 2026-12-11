@@ -179,6 +179,9 @@ export function Settings({ state, onClose }: { state: State; onClose: () => void
               <label>{tr('Задач в работе одновременно')}
                 <input type="number" min={1} max={12} value={s.wipLimit} onChange={(e) => save({ wipLimit: Math.max(1, Number(e.target.value) || 1) })} />
               </label>
+              <label title={tr('{key} — номер тикета, {slug} — название, {id} — номер задачи, {date} — день-месяц-год')}>{tr('Имя ветки агента')}
+                <input defaultValue={s.branchTemplate ?? ''} placeholder="feature/{key}" onBlur={(e) => save({ branchTemplate: e.target.value.trim() })} />
+              </label>
               <label>{tr('Хранить записи базы знаний')}
                 <select value={s.retentionDays} onChange={(e) => save({ retentionDays: Number(e.target.value) })}>
                   <option value={30}>{tr('1 месяц')}</option>

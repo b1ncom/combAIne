@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { addWorktree, isRepo } from './git.ts'
+import { addWorktree, git, isRepo } from './git.ts'
 import { checkCommand, guardTests, runCheck, snapshot, stateDir, statePrompt, writeState } from './gate.ts'
 import { contextPack } from './kb.ts'
 import { agentFor, bus, replyLang, data, HOME, logFile, note, resolveModel, toolList, touch, type Agent, type Run, type Task } from './store.ts'
@@ -45,6 +45,24 @@ export function readLog(taskId: string): LogEvent[] {
 
 const slug = (s: string) =>
   s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32) || 'task'
+
+export const BRANCH_TEMPLATE = 'feature/{key}'
+/** Имя ветки по шаблону из настроек. Если у задачи нет номера тикета, {key} заменяется названием. Занятое имя получает номер в конце. */
+export async function branchName(repo: string, task: Task): Promise<string> {
+  const key = /\b[A-Z][A-Z0-9]+-\d+\b/.exec(`${task.title} ${task.source?.url ?? ''}`)?.[0]
+  const title = slug(task.title.replace(/\b[A-Z][A-Z0-9]+-\d+\b:?/, ''))
+  const d = new Date()
+  const date = [d.getDate(), d.getMonth() + 1, d.getFullYear()].map((n) => String(n).padStart(2, '0')).join('-')
+  const base = (data.settings.branchTemplate || BRANCH_TEMPLATE)
+    .replace(/\{key\}/g, key ?? title).replace(/\{slug\}/g, title).replace(/\{id\}/g, task.id.slice(0, 6)).replace(/\{date\}/g, date)
+    .replace(/[^A-Za-z0-9._\/-]+/g, '-').replace(/\/{2,}/g, '/').replace(/^[\/.-]+|[\/.-]+$/g, '').replace(/\.lock$/, '') || `feature/${title}`
+  const taken = async (name: string) => git(repo, ['show-ref', '--verify', '--quiet', `refs/heads/${name}`]).then(() => true, () => false)
+  for (let n = 1; n < 50; n++) {
+    const name = n === 1 ? base : `${base}-${n}`
+    if (!(await taken(name))) return name
+  }
+  return `${base}-${Date.now().toString(36)}`
+}
 
 // Команды, которые агент может запускать сам в режиме «правит код». Всё остальное в Bash отклоняется.
 const SAFE_BASH = [
@@ -220,7 +238,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
       if (!(await isRepo(project.path))) throw new Error(tr('{0} — не git-репозиторий', project.path))
       const stamp = Date.now().toString(36).slice(-4)
       run.repo = project.path
-      run.branch = `combaine/${slug(task.title)}-${task.id.slice(0, 4)}${stamp}`
+      run.branch = await branchName(project.path, task)
       run.worktree = path.join(HOME, 'worktrees', `${task.id}-${stamp}`)
       run.baseSha = await addWorktree(project.path, run.worktree, run.branch)
       run.cwd = run.worktree
