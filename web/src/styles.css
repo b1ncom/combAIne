@@ -870,3 +870,12 @@ textarea.prompt.rules { min-height: 260px; }
 .chat .log-text pre, .chat .md-table { max-width: 100%; }
 .code-chat { padding: 0 12px 12px 14px; }
 .code-chat .chat { padding: 12px 6px 12px 0; }
+
+/* кнопки правки: тихие плашки в цвет действия, без заливки на всю кнопку */
+.hunk-bar { height: 24px; gap: 5px; padding: 0 0 0 4px; }
+.hunk-zone .hunk-bar button { height: 18px !important; padding: 0 7px; border-radius: 4px; font-size: 11px; font-weight: 500 !important; letter-spacing: 0.01em; line-height: 18px; border: 0 !important; box-shadow: none !important; background: transparent !important; color: var(--muted) !important; transition: background 0.12s, color 0.12s; }
+.hunk-zone .hunk-bar button:hover { background: var(--hover) !important; color: var(--ink) !important; }
+.hunk-zone .hunk-bar button.ok { background: rgb(48 209 88 / 0.16) !important; color: #3ddc6a !important; }
+.hunk-zone .hunk-bar button.ok:hover { background: rgb(48 209 88 / 0.3) !important; color: #6ff093 !important; }
+.hunk-zone .hunk-bar button.no { background: rgb(255 69 58 / 0.13) !important; color: #ff7a70 !important; }
+.hunk-zone .hunk-bar button.no:hover { background: rgb(255 69 58 / 0.26) !important; color: #ffa199 !important; }
