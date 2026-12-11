@@ -425,5 +425,6 @@
  "Отправить": "Send",
  "Убрать из очереди": "Remove from queue",
  "Агент работает. Сообщение встанет в очередь": "The agent is working. Your message will be queued",
- "Агент отвечает. Сообщение встанет в очередь": "The agent is answering. Your message will be queued"
+ "Агент отвечает. Сообщение встанет в очередь": "The agent is answering. Your message will be queued",
+ "Задача снова в работе: тот же разговор и та же ветка": "Back to work: same conversation, same branch"
 }

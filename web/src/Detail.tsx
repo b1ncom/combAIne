@@ -335,6 +335,7 @@ export function Detail({ task, state, onClose }: { task: Task; state: State; onC
               <button className="primary" disabled={busy || (task.status === 'queue' && task.plan?.status === 'drafting')} title={task.status === 'queue' && task.plan?.status === 'drafting' ? tr('Агент ещё пишет план') : undefined} onClick={async () => (await post('run', feedback.trim() ? { message: feedback.trim() } : {})) && setFeedback('')}>{tr('Отдать агенту')}</button>
               {task.status === 'queue' && <button onClick={() => patch({ status: 'inbox' })}>{tr('Вернуть в инбокс')}</button>}
               {task.status === 'dropped' && <button onClick={() => patch({ status: 'inbox' })}>{tr('Вернуть в инбокс')}</button>}
+              {(task.status === 'done' || task.status === 'dropped') && <button disabled={busy} title={tr('Задача снова в работе: тот же разговор и та же ветка')} onClick={async () => (setBusy(true), (await act('POST', `/tasks/${task.id}/reopen`)) && onClose(), setBusy(false))}>{tr('Вернуть в работу')}</button>}
             </div>
           </div>
         )}
