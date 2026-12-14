@@ -4,6 +4,7 @@ import { Fragment, lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { act, AUTONOMY, clock, duration, MODELS, reason, SOURCES, TYPES, workQueue, type State, type Task } from './api.ts'
 import { Log } from './Detail.tsx'
 import { Md } from './Md.tsx'
+import { useAttach } from './Attach.tsx'
 
 const Review = lazy(() => import('./Review.tsx'))
 
@@ -37,6 +38,7 @@ export function Work({ state }: { state: State }) {
   useEffect(() => setText(''), [task?.id])
   // агент, которого владелец выбрал для следующего сообщения; пока не выбран, отвечает тот, кто вёл разговор
   const [pick, setPick] = useState<string | null>(null)
+  const attach = useAttach()
   useEffect(() => setPick(null), [task?.id, task?.run?.agentId])
 
   const running = state.tasks.filter((t) => t.status === 'running')
@@ -47,11 +49,13 @@ export function Work({ state }: { state: State }) {
   const send = async () => {
     if (!task || busy) return
     // те же условия, что у кнопки: Enter не должен обходить одобрение плана и слать пустой ответ
-    if (isRunning ? !text.trim() : task.run?.sessionId ? !text.trim() : task.plan?.status === 'drafting') return
+    const empty = !text.trim() && !attach.has
+    if (attach.busy || (isRunning ? empty : task.run?.sessionId ? empty : task.plan?.status === 'drafting')) return
     setBusy(true)
-    const message = text.trim()
+    const message = attach.withFiles(text)
     // поле очищается сразу: сервер отвечает быстро, а агент думает в фоне
     setText('')
+    attach.clear()
     const agentId = pick && pick !== task.run?.agentId ? pick : undefined
     if (!(await act('POST', `/tasks/${task.id}/run`, { ...(message ? { message } : {}), ...(agentId ? { agentId } : {}) }))) setText(message)
     setBusy(false)
@@ -143,7 +147,8 @@ export function Work({ state }: { state: State }) {
           </div>
 
           <footer className="composer">
-            <div className="composer-box">
+            <div className={'composer-box' + (attach.over ? ' drop' : '')} {...attach.handlers}>
+            {attach.chips}
             <textarea
               value={text}
               placeholder={isRunning ? tr('Агент работает. Сообщение встанет в очередь') : task.pipe?.status === 'waiting' ? tr('Ответить агенту или написать решение') : run?.sessionId ? tr('Ответить агенту') : task.plan?.text ? tr('Ответить на план') : tr('Что сделать (необязательно)')}
@@ -158,9 +163,10 @@ export function Work({ state }: { state: State }) {
               <select value={pick ?? (state.agents.find((a) => a.id === (task.run?.sessionId || isRunning ? task.run?.agentId : undefined)) ?? state.agents.find((a) => a.id === task.agentId) ?? state.agents.find((a) => a.types.includes(task.type)) ?? state.agents[0])?.id ?? ''} disabled={isRunning} onChange={(e) => (setPick(e.target.value), patch({ agentId: e.target.value }))} title={tr('Кто ответит на следующее сообщение')}>
                 {state.agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
+              {attach.button}
               {state.pipelines?.[0] && !task.pipe && <button className="ghost" disabled={isRunning} title={tr('Отдать задачу диспетчеру: он решит, кому её передать')} onClick={() => act('POST', `/tasks/${task.id}/pipeline`, { pipelineId: state.pipelines![0].id })}>{tr('По схеме')}</button>}
               <span className="grow" />
-              <button className={'send' + (run?.sessionId ? '' : ' labeled')} title={!run && task.plan?.status === 'drafting' ? tr('Агент ещё пишет план') : run?.sessionId ? tr('Отправить (Enter, перенос строки — Shift+Enter)') : tr('Отдать агенту (Enter, перенос строки — Shift+Enter)')} disabled={busy || ((isRunning || !!run?.sessionId) && !text.trim()) || (!isRunning && !run && task.plan?.status === 'drafting')} onClick={send}>
+              <button className={'send' + (run?.sessionId ? '' : ' labeled')} title={!run && task.plan?.status === 'drafting' ? tr('Агент ещё пишет план') : run?.sessionId ? tr('Отправить (Enter, перенос строки — Shift+Enter)') : tr('Отдать агенту (Enter, перенос строки — Shift+Enter)')} disabled={busy || attach.busy || ((isRunning || !!run?.sessionId) && !text.trim() && !attach.has) || (!isRunning && !run && task.plan?.status === 'drafting')} onClick={send}>
                 {!run?.sessionId && tr('Отдать агенту')}<ArrowUp size={16} strokeWidth={2.5} />
               </button>
             </div>

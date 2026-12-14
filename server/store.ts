@@ -184,6 +184,8 @@ export function tr(s: string, ...args: unknown[]): string {
 export const bus = new EventEmitter()
 
 export const HOME = process.env.COMBAINE_HOME || path.join(os.homedir(), '.combaine')
+/** файлы, приложенные к сообщениям: агенты читают их оттуда */
+export const UPLOADS = path.join(HOME, 'uploads')
 const FILE = path.join(HOME, 'data.json')
 
 const defaultSettings = (): Settings => ({

@@ -15,6 +15,7 @@ import '../../node_modules/monaco-editor/esm/vs/base/browser/ui/codicons/codicon
 import EditorWorker from 'monaco-editor/editor/editor.worker?worker'
 import { act, api, toast, type DiffFile, type Task } from './api.ts'
 import { Log } from './Detail.tsx'
+import { useAttach } from './Attach.tsx'
 
 ;(self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() }
 
@@ -125,6 +126,7 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
   const host = useRef<HTMLDivElement>(null)
   const editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const chatBox = useRef<HTMLTextAreaElement>(null)
+  const attach = useAttach()
   const zones = useRef<string[]>([])
   const decos = useRef<monaco.editor.IEditorDecorationsCollection | null>(null)
   const unsaved = useRef(new Set<string>())
@@ -420,9 +422,10 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
     show(last.path, last.line, 1, false)
   }
   const send = async () => {
-    const message = draft.trim()
-    if (!message) return
+    if (attach.busy || (!draft.trim() && !attach.has)) return
+    const message = attach.withFiles(draft)
     setDraft('')
+    attach.clear()
     if (!(await act('POST', `/tasks/${task.id}/run`, { message }))) setDraft(message)
   }
   // коммит в ветке агента; задача и её чат остаются открытыми, закрывает задачу только «Готово»
@@ -537,10 +540,11 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
           <div className="chat"><Log task={task} open chat queue={task.queue}
             onQueue={(index, text) => act('PATCH', `/tasks/${task.id}/queue`, { index, text })}
             onEdit={(index, text) => act('POST', `/tasks/${task.id}/edit`, { index, text })} /></div>
-          <div className="composer-box">
+          <div className={'composer-box' + (attach.over ? ' drop' : '')} {...attach.handlers}>
+            {attach.chips}
             <textarea ref={chatBox} value={draft} placeholder={running ? tr('Агент работает. Сообщение встанет в очередь') : tr('Обсудить с агентом')} onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())} />
-            <div className="composer-bar"><MessageSquare size={13} /><span className="grow" /></div>
+            <div className="composer-bar"><MessageSquare size={13} />{attach.button}<span className="grow" /></div>
           </div>
         </aside>
       </div>

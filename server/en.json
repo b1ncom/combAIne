@@ -157,5 +157,6 @@
  "Этого сообщения уже нет в очереди": "This message is no longer in the queue",
  "Разговор не найден": "Conversation not found",
  "Вход не завершился": "Sign-in did not finish",
- "Вход не завершился за 10 минут": "Sign-in did not finish in 10 minutes"
+ "Вход не завершился за 10 минут": "Sign-in did not finish in 10 minutes",
+ "Файл больше 50 МБ": "The file is over 50 MB"
 }

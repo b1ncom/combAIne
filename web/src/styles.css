@@ -942,3 +942,19 @@ textarea.prompt.rules { min-height: 260px; }
 .login-state { color: var(--muted); }
 .login-error { color: #ff9a91; }
 .login-code input { height: 28px; width: 220px; }
+
+/* вложения */
+.composer-box.drop { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.attach-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px 0; }
+.attach-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 240px; height: 30px; padding: 0 4px 0 8px; border-radius: 8px; background: rgb(255 255 255 / 0.07); color: var(--ink); font-size: 12.5px; text-decoration: none; }
+.attach-chip.loading { opacity: 0.5; }
+.attach-chip img { width: 22px; height: 22px; object-fit: cover; border-radius: 4px; }
+.attach-chip .attach-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.attach-chip .icon { width: 20px; height: 20px; color: var(--muted); }
+a.attach-chip { padding-right: 10px; }
+.composer-bar .attach { color: var(--muted); }
+.composer-bar .attach:hover { color: var(--ink); }
+.msg-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.log-me .msg-files:first-child { margin-top: 0; }
+.log-me .attach-chip { background: rgb(255 255 255 / 0.18); color: #fff; }
+.msg-img img { display: block; max-width: 260px; max-height: 200px; border-radius: 10px; }

@@ -6,6 +6,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { act, api, AUTONOMY, AUTONOMY_HINT, bus, duration, MODELS, PRIORITIES, SOURCES, toast, TYPES, type LogEvent, type State, type Task } from './api.ts'
 import { Md } from './Md.tsx'
 import { AUTH_ERROR, Login } from './Login.tsx'
+import { MessageBody } from './Attach.tsx'
 
 const Review = lazy(() => import('./Review.tsx'))
 
@@ -152,7 +153,7 @@ export function Log({ task, open, chat, queue, onQueue, onEdit }: {
     : e.k === 'user' ? (
       editing === `e${i}`
         ? <MsgEditor key={i} initial={e.text} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onEdit!(i, t))} />
-        : <div key={i} className="msg-me"><div className="log-me">{e.text}</div><MsgActions text={e.text} onEdit={onEdit ? () => setEditing(`e${i}`) : undefined} /></div>
+        : <div key={i} className="msg-me"><div className="log-me"><MessageBody text={e.text} /></div><MsgActions text={e.text} onEdit={onEdit ? () => setEditing(`e${i}`) : undefined} /></div>
     )
     : e.k === 'error' ? <div key={i} className="log-error">{e.text}{AUTH_ERROR.test(e.text) && <Login compact />}</div>
     : e.k === 'system' ? <div key={i} className="log-system">{e.text}</div>
@@ -209,7 +210,7 @@ export function Log({ task, open, chat, queue, onQueue, onEdit }: {
       ? <MsgEditor key={`q${i}`} initial={q} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onQueue!(i, t))} />
       : (
         <div key={`q${i}`} className="msg-me queued">
-          <div className="log-me">{q}</div>
+          <div className="log-me"><MessageBody text={q} /></div>
           <div className="msg-actions">
             {onQueue && <button className="icon" title={tr('Исправить')} onClick={() => setEditing(`q${i}`)}><Pencil size={13} /></button>}
             {onQueue && <button className="icon" title={tr('Убрать из очереди')} onClick={() => onQueue(i, '')}><X size={13} /></button>}

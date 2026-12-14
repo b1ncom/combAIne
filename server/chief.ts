@@ -1,3 +1,4 @@
+import { UPLOADS } from './store.ts'
 import { tr } from './store.ts'
 import { spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
@@ -113,8 +114,8 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
     '-p', '--output-format', 'stream-json', '--verbose', '--model', resolved.model,
     '--permission-prompts', 'none', '--strict-mcp-config', '--append-system-prompt', SYSTEM,
     ...(chief.sessionId ? ['--resume', chief.sessionId] : []),
-    '--add-dir', ROOT,
-    '--allowedTools', `Bash(node ${CLI} *)`, 'Glob', 'Grep', `Read(/${ROOT}/**)`, `Edit(/${ROOT}/**)`, `Write(/${ROOT}/**)`,
+    '--add-dir', ROOT, '--add-dir', UPLOADS,
+    '--allowedTools', `Bash(node ${CLI} *)`, 'Glob', 'Grep', `Read(/${ROOT}/**)`, `Read(/${UPLOADS}/**)`, `Edit(/${ROOT}/**)`, `Write(/${ROOT}/**)`,
     '--disallowedTools', `Edit(/${ROOT}/node_modules/**)`, `Write(/${ROOT}/node_modules/**)`, 'Agent', 'Task', 'WebFetch', 'WebSearch', 'NotebookEdit',
   ]
   if (!logged) logEvent(id, 'user', text)

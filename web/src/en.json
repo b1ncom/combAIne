@@ -433,5 +433,8 @@
  "Войти заново": "Sign in again",
  "Войти в Claude": "Sign in to Claude",
  "Вход выполнен{0}": "Signed in{0}",
- "Не выполнен вход": "Not signed in"
+ "Не выполнен вход": "Not signed in",
+ "Вложение": "Attachment",
+ "Не получилось приложить {0}: {1}": "Could not attach {0}: {1}",
+ "Приложить файл (можно перетащить или вставить)": "Attach a file (or drag it in, or paste)"
 }

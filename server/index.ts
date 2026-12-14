@@ -18,7 +18,7 @@ import { calendarStatus, scheduleCalendar, syncCalendar } from './ical.ts'
 import { collect, collecting, refreshConnectors, schedule, DEFAULT_RULES } from './collect.ts'
 import { commitAndDetach, diff, discard, git, isRepo } from './git.ts'
 import { execFile } from 'node:child_process'
-import { data, flush, getTask, newId, note, onChange, resolveModel, sourceKey, touch, type Task, bus } from './store.ts'
+import { UPLOADS, data, flush, getTask, newId, note, onChange, resolveModel, sourceKey, touch, type Task, bus } from './store.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const PORT = Number(process.env.PORT || 4317)
@@ -54,6 +54,7 @@ onLog((taskId, e) => send('log', { taskId, e }))
 
 // ---- API ----
 type Ctx = { body: any; params: string[] }
+fs.mkdirSync(UPLOADS, { recursive: true })
 const routes: [string, RegExp, (c: Ctx) => unknown][] = []
 const route = (method: string, pattern: string, fn: (c: Ctx) => unknown) =>
   routes.push([method, new RegExp('^' + pattern.replace(/:id/g, '([\\w-]+)') + '$'), fn])
@@ -493,6 +494,7 @@ route('POST', '/api/collect', async ({ body }) => collect(String(body.source)))
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.json': 'application/json', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.pdf': 'application/pdf', '.txt': 'text/plain; charset=utf-8',
 }
 
 let vite: any
@@ -511,6 +513,35 @@ const server = http.createServer(async (req, res) => {
     res.write(`event: state\ndata: ${JSON.stringify(state())}\n\n`)
     clients.add(res)
     req.on('close', () => clients.delete(res))
+    return
+  }
+
+  // Вложение к сообщению: тело запроса — сам файл, ответ — путь, который уходит агенту в тексте сообщения.
+  if (url.pathname === '/api/uploads' && req.method === 'PUT') {
+    try {
+      const name = (url.searchParams.get('name') || 'file').replace(/[\/\\\0]/g, '_').replace(/^\.+/, '').slice(-120) || 'file'
+      const dir = path.join(UPLOADS, newId())
+      fs.mkdirSync(dir, { recursive: true })
+      const file = path.join(dir, name)
+      let size = 0
+      const out = fs.createWriteStream(file)
+      for await (const c of req) {
+        size += c.length
+        if (size > 50 * 1024 * 1024) { out.destroy(); fs.rmSync(dir, { recursive: true, force: true }); throw new HttpError(413, tr('Файл больше 50 МБ')) }
+        out.write(c)
+      }
+      await new Promise((r) => out.end(r))
+      res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ path: file, name, size }))
+    } catch (e: any) {
+      res.writeHead(e.status || 500, { 'content-type': 'application/json' }).end(JSON.stringify({ error: e.message }))
+    }
+    return
+  }
+  if (url.pathname.startsWith('/uploads/') && req.method === 'GET') {
+    const file = path.join(UPLOADS, path.normalize(decodeURIComponent(url.pathname.slice('/uploads/'.length))))
+    if (!file.startsWith(UPLOADS + path.sep) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return void res.writeHead(404).end()
+    res.writeHead(200, { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'cache-control': 'max-age=86400' })
+    fs.createReadStream(file).pipe(res)
     return
   }
 

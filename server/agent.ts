@@ -7,6 +7,7 @@ import { addWorktree, git, isRepo } from './git.ts'
 import { checkCommand, guardTests, runCheck, snapshot, stateDir, statePrompt, writeState } from './gate.ts'
 import { contextPack } from './kb.ts'
 import { AUTH_ERROR, authStatus } from './auth.ts'
+import { UPLOADS } from './store.ts'
 import { agentFor, bus, replyLang, data, HOME, logFile, note, resolveModel, toolList, touch, type Agent, type Run, type Task } from './store.ts'
 
 export type LogEvent = { t: number; k: 'user' | 'text' | 'tool' | 'error' | 'result' | 'system'; text: string; name?: string }
@@ -281,6 +282,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
     ...(agent.prompt.trim() ? ['--append-system-prompt', agent.prompt.trim()] : []),
     ...(resume ? ['--resume', run.sessionId!] : []),
     '--add-dir', stateDir(task.id),
+    '--add-dir', UPLOADS,
     ...modeArgs(agent),
   ]
 

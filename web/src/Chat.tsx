@@ -3,6 +3,7 @@ import { ArrowUp, Square, SquarePen, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { act, ago, MODELS, type State } from './api.ts'
 import { Log } from './Detail.tsx'
+import { useAttach } from './Attach.tsx'
 
 const STARTERS = [tr('Что сейчас ждёт моего решения?'), tr('Разбери инбокс: что срочное, а что можно выкинуть?'), tr('Что сделали агенты за сегодня?'), tr('Собери задачи из Jira')]
 
@@ -11,6 +12,7 @@ export function Chat({ state }: { state: State }) {
   const [selected, setSelected] = useState<string | null>(localStorage.getItem('chat'))
   const [text, setText] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
+  const attach = useAttach()
   const chat = chats.find((c) => c.id === selected)
   const busy = !!chat && state.chiefBusy.includes(chat.id)
 
@@ -18,9 +20,11 @@ export function Chat({ state }: { state: State }) {
   useEffect(() => input.current?.focus(), [selected])
 
   const send = async (t = text) => {
-    const msg = t.trim()
+    if (attach.busy) return
+    const msg = attach.withFiles(t)
     if (!msg) return
     setText('')
+    attach.clear()
     const r = await act('POST', '/chief/send', { text: msg, chatId: chat?.id })
     if (r) setSelected(r.chatId)
     else setText(msg)
@@ -62,7 +66,8 @@ export function Chat({ state }: { state: State }) {
         </div>
 
         <footer className="composer">
-          <div className="composer-box">
+          <div className={'composer-box' + (attach.over ? ' drop' : '')} {...attach.handlers}>
+            {attach.chips}
             <textarea
               ref={input}
               value={text}
@@ -74,11 +79,12 @@ export function Chat({ state }: { state: State }) {
               <select value={state.settings.chiefModel} onChange={(e) => act('PATCH', '/settings', { chiefModel: e.target.value })} title={tr('Модель главного агента')}>
                 {Object.entries(MODELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
+              {attach.button}
               <span className="grow" />
-              {busy && !text.trim() ? (
+              {busy && !text.trim() && !attach.has ? (
                 <button className="send" title={tr('Остановить')} onClick={() => act('POST', '/chief/stop', { chatId: chat!.id })}><Square size={12} fill="currentColor" /></button>
               ) : (
-                <button className="send" title={tr('Отправить (Enter)')} disabled={!text.trim()} onClick={() => send()}><ArrowUp size={16} strokeWidth={2.5} /></button>
+                <button className="send" title={tr('Отправить (Enter)')} disabled={(!text.trim() && !attach.has) || attach.busy} onClick={() => send()}><ArrowUp size={16} strokeWidth={2.5} /></button>
               )}
             </div>
           </div>
