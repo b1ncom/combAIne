@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { claudeBin, logEvent, onLog, readLog, runningCount, startRun, stopAll, stopRun } from './agent.ts'
 import { chiefBusy, chiefDelete, chiefSend, chiefStop } from './chief.ts'
+import { auth, authStatus, cancelLogin, sendCode, startLogin } from './auth.ts'
 import { startPlan } from './planner.ts'
 import { configurePlugin, installPlugin, listPlugins, pluginAsset, pluginRoutes, pluginUi, removePlugin, setPlugin, startPlugins, updatePlugin } from './plugins.ts'
 import { checkHolds, release, tryHold } from './hold.ts'
@@ -35,7 +36,7 @@ class HttpError extends Error {
 const publicSettings = () => ({ ...data.settings, calendarUrl: undefined, providers: data.settings.providers.map(({ apiKey, ...p }) => ({ ...p, hasKey: !!apiKey })) })
 // версия, на которой запущен этот процесс: после публикации новой интерфейс уже новый, а сервер ещё старый, пока не перезапустится
 const bootVersion = data.appVersion
-const state = () => ({ ...data, sending: [...sending], pluginUi: pluginUi(), defaultRules: DEFAULT_RULES, restartPending: data.appVersion !== bootVersion, settings: publicSettings(), collecting: [...collecting], chiefBusy: chiefBusy(), calendar: { connected: !!data.settings.calendarUrl, ...calendarStatus }, meetingSync })
+const state = () => ({ ...data, auth, sending: [...sending], pluginUi: pluginUi(), defaultRules: DEFAULT_RULES, restartPending: data.appVersion !== bootVersion, settings: publicSettings(), collecting: [...collecting], chiefBusy: chiefBusy(), calendar: { connected: !!data.settings.calendarUrl, ...calendarStatus }, meetingSync })
 
 // ---- события для интерфейса (SSE) ----
 const clients = new Set<http.ServerResponse>()
@@ -66,6 +67,11 @@ const need = (id: string): Task => {
 const EDITABLE = ['title', 'body', 'type', 'priority', 'status', 'projectId', 'due', 'snoozedUntil', 'agentId'] as const
 
 route('GET', '/api/state', () => state())
+
+route('GET', '/api/claude/auth', () => authStatus())
+route('POST', '/api/claude/login', ({ body }) => startLogin(['console', 'sso'].includes(body.kind) ? body.kind : 'claudeai'))
+route('POST', '/api/claude/login/code', ({ body }) => sendCode(String(body.code ?? '')))
+route('POST', '/api/claude/login/cancel', () => cancelLogin())
 
 route('POST', '/api/tasks', ({ body }) => {
   const title = String(body.title ?? '').trim()

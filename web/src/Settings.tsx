@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { act, api, AUTONOMY, bus, clock, MODELS, toast, type State } from './api.ts'
 import { collectNow } from './App.tsx'
+import { Login } from './Login.tsx'
 
 type P = State['settings']['providers'][number]
 
@@ -226,6 +227,8 @@ export function Settings({ state, onClose }: { state: State; onClose: () => void
                 <label>{tr('План по задаче пишет')}{models(s.planModel ?? 'sonnet', (v) => save({ planModel: v }))}</label>
                 <label>{tr('Выжимку делает')}{models(s.summaryModel, (v) => save({ summaryModel: v }))}</label>
               </div>
+              <h3>{tr('Claude Code')}</h3>
+              <Login />
               <h3>{tr('Свои модели')}</h3>
               {s.providers.map((p) => (
                 <Provider key={p.id} p={p} onChange={(b) => save({ providers: s.providers.map((x) => (x.id === p.id ? { ...x, ...b } : x)) })} onDelete={() => save({ providers: s.providers.filter((x) => x.id !== p.id) })} />

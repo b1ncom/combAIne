@@ -934,3 +934,11 @@ textarea.prompt.rules { min-height: 260px; }
 .msg-me.queued .log-me { max-width: 100%; }
 .msg-ai { position: relative; }
 .msg-ai .msg-actions { position: absolute; left: -4px; bottom: -24px; min-height: 0; z-index: 1; }
+
+/* вход в Claude Code */
+.login { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; font-size: 13px; }
+.log-error .login { margin-top: 10px; }
+.log-error .login button { color: var(--ink); }
+.login-state { color: var(--muted); }
+.login-error { color: #ff9a91; }
+.login-code input { height: 28px; width: 220px; }

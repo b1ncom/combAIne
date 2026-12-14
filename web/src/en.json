@@ -426,5 +426,12 @@
  "Убрать из очереди": "Remove from queue",
  "Агент работает. Сообщение встанет в очередь": "The agent is working. Your message will be queued",
  "Агент отвечает. Сообщение встанет в очередь": "The agent is answering. Your message will be queued",
- "Задача снова в работе: тот же разговор и та же ветка": "Back to work: same conversation, same branch"
+ "Задача снова в работе: тот же разговор и та же ветка": "Back to work: same conversation, same branch",
+ "Жду входа в браузере…": "Waiting for sign-in in the browser…",
+ "открыть страницу входа": "open the sign-in page",
+ "Код со страницы входа": "Code from the sign-in page",
+ "Войти заново": "Sign in again",
+ "Войти в Claude": "Sign in to Claude",
+ "Вход выполнен{0}": "Signed in{0}",
+ "Не выполнен вход": "Not signed in"
 }

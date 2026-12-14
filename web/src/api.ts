@@ -4,7 +4,7 @@ import type { LogEvent } from '../../server/agent.ts'
 import type { DiffFile } from '../../server/git.ts'
 
 export type { CalEvent, Data, Project, Task, LogEvent, DiffFile }
-export type State = Data & { pluginUi?: { id: string; v: number }[]; defaultRules: string; restartPending?: boolean; collecting: string[]; chiefBusy: string[]; /** задачи, чьё сообщение сервер ещё передаёт агенту */ sending: string[]; meetingSync: { busy?: boolean; at?: number; error?: string }; calendar: { connected: boolean; at?: number; error?: string; busy?: boolean } }
+export type State = Data & { pluginUi?: { id: string; v: number }[]; defaultRules: string; restartPending?: boolean; collecting: string[]; chiefBusy: string[]; auth: import('../../server/auth.ts').AuthState; /** задачи, чьё сообщение сервер ещё передаёт агенту */ sending: string[]; meetingSync: { busy?: boolean; at?: number; error?: string }; calendar: { connected: boolean; at?: number; error?: string; busy?: boolean } }
 
 export const bus = new EventTarget()
 export const toast = (text: string, kind: 'error' | 'ok' = 'error') => bus.dispatchEvent(new CustomEvent('toast', { detail: { text, kind } }))
@@ -26,6 +26,8 @@ export async function api<T = any>(method: string, url: string, body?: unknown):
 /** Вызов, чью ошибку уже показал toast. */
 export const act = (method: string, url: string, body?: unknown) => api(method, url, body).catch(() => undefined)
 
+/** состояние входа в Claude Code: нужно в разговорах, куда всё состояние не передаётся */
+export let authNow: State['auth'] | undefined
 export function subscribe(onState: (s: State) => void) {
   const es = new EventSource('/api/events')
   es.addEventListener('state', (e) => {
@@ -33,6 +35,8 @@ export function subscribe(onState: (s: State) => void) {
     for (const [id, c] of Object.entries(s.settings.collectors)) sourceNames[id] = c.name
     for (const k of Object.keys(MODELS)) if (k.startsWith('custom:')) delete MODELS[k]
     for (const p of s.settings.providers) MODELS['custom:' + p.id] = p.name
+    authNow = s.auth
+    bus.dispatchEvent(new Event('auth'))
     onState(s)
   })
   es.addEventListener('log', (e) => bus.dispatchEvent(new CustomEvent('log', { detail: JSON.parse((e as MessageEvent).data) })))

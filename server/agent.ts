@@ -6,6 +6,7 @@ import path from 'node:path'
 import { addWorktree, git, isRepo } from './git.ts'
 import { checkCommand, guardTests, runCheck, snapshot, stateDir, statePrompt, writeState } from './gate.ts'
 import { contextPack } from './kb.ts'
+import { AUTH_ERROR, authStatus } from './auth.ts'
 import { agentFor, bus, replyLang, data, HOME, logFile, note, resolveModel, toolList, touch, type Agent, type Run, type Task } from './store.ts'
 
 export type LogEvent = { t: number; k: 'user' | 'text' | 'tool' | 'error' | 'result' | 'system'; text: string; name?: string }
@@ -357,6 +358,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
         run.status = 'failed'
         run.error = err || run.error || stderr.trim() || 'Агент завершился без результата'
         log(task, 'error', run.error)
+        if (AUTH_ERROR.test(run.error)) void authStatus()
       } else run.status = 'done'
     }
     if (run.status === 'done' && run.worktree && autonomy !== 'plan') {

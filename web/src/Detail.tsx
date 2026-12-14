@@ -5,6 +5,7 @@ import { Check, Copy, Pencil, Trash2, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { act, api, AUTONOMY, AUTONOMY_HINT, bus, duration, MODELS, PRIORITIES, SOURCES, toast, TYPES, type LogEvent, type State, type Task } from './api.ts'
 import { Md } from './Md.tsx'
+import { AUTH_ERROR, Login } from './Login.tsx'
 
 const Review = lazy(() => import('./Review.tsx'))
 
@@ -153,7 +154,7 @@ export function Log({ task, open, chat, queue, onQueue, onEdit }: {
         ? <MsgEditor key={i} initial={e.text} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onEdit!(i, t))} />
         : <div key={i} className="msg-me"><div className="log-me">{e.text}</div><MsgActions text={e.text} onEdit={onEdit ? () => setEditing(`e${i}`) : undefined} /></div>
     )
-    : e.k === 'error' ? <div key={i} className="log-error">{e.text}</div>
+    : e.k === 'error' ? <div key={i} className="log-error">{e.text}{AUTH_ERROR.test(e.text) && <Login compact />}</div>
     : e.k === 'system' ? <div key={i} className="log-system">{e.text}</div>
     : e.k === 'result' ? null
     : <div key={i} className="log-text"><Md text={e.text} /></div>
@@ -185,7 +186,7 @@ export function Log({ task, open, chat, queue, onQueue, onEdit }: {
           </details>
         )}
         {answer && <div className="msg-ai"><div className="log-text"><Md text={answer.text} /></div><MsgActions text={answer.text} /></div>}
-        {!answer && !live && work.at(-1)?.[0].k === 'error' && <div className="log-error">{work.at(-1)![0].text}</div>}
+        {!answer && !live && work.at(-1)?.[0].k === 'error' && <div className="log-error">{work.at(-1)![0].text}{AUTH_ERROR.test(work.at(-1)![0].text) && <Login compact />}</div>}
         {live && !work.length && <div className="log-system live">{tr('работает…')}</div>}
       </div>,
     )
