@@ -192,19 +192,31 @@ export function Log({ task, open, chat, queue, onQueue, onEdit }: {
       </div>,
     )
     if (t.who) shown = t.who
+    flushSides()
   }
+  // вопросы по ходу работы и ответы на них не входят в ход работы агента: показываем их после текущего шага
+  let sides: ReactNode[] = []
+  const side = (e: LogEvent, i: number) => sides.push(
+    e.k === 'user' ? one(e, i) : <div key={i} className="msg-ai side"><div className="side-label">{tr('По ходу работы')}</div><div className="log-text"><Md text={e.text} /></div><MsgActions text={e.text} /></div>,
+  )
+  const flushSides = () => (out.push(...sides), (sides = []))
   events.forEach((e, i) => {
     if ((e.k === 'system' && e.name === 'edited') || (e.k === 'user' && edited.has(i))) return
+    if (e.name === 'side') return void side(e, i)
     if (e.k === 'system' && e.name === 'agent') return flush(false), void (who = e.text)
     // ошибки отдельных команд — часть хода работы, а не ответ
     if (isPrompt(e, i) || e.k === 'tool' || e.k === 'text' || (e.k === 'error' && turn)) return void (turn ??= { who, work: [] }).work.push([e, i])
     if (e.k === 'result') return void ((turn ??= { who, work: [] }).answer = e)
     flush(false)
+    flushSides()
     out.push(one(e, i))
   })
   const live = task.status === 'running'
   if (live && !turn) turn = { who, work: [] }
   flush(live)
+  flushSides()
+  const lastSide = events.map((e, i) => [e, i] as const).filter(([e, i]) => e.name === 'side' && !edited.has(i)).at(-1)
+  if (lastSide?.[0].k === 'user' && Date.now() - lastSide[0].t < 120_000) out.push(<div key="side-wait" className="log-system live">{tr('смотрю, что делает агент…')}</div>)
   const waiting = (queue ?? []).map((q, i) =>
     editing === `q${i}`
       ? <MsgEditor key={`q${i}`} initial={q} onCancel={() => setEditing(null)} onSave={(t) => (setEditing(null), onQueue!(i, t))} />

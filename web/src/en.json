@@ -436,5 +436,8 @@
  "Не выполнен вход": "Not signed in",
  "Вложение": "Attachment",
  "Не получилось приложить {0}: {1}": "Could not attach {0}: {1}",
- "Приложить файл (можно перетащить или вставить)": "Attach a file (or drag it in, or paste)"
+ "Приложить файл (можно перетащить или вставить)": "Attach a file (or drag it in, or paste)",
+ "По ходу работы": "While it works",
+ "смотрю, что делает агент…": "checking what the agent is doing…",
+ "Агент работает. Спросите, как дела, или напишите поручение — оно встанет в очередь": "The agent is working. Ask how it is going, or write an instruction: it will be queued"
 }

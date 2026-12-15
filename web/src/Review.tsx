@@ -542,7 +542,7 @@ export default function Review({ task, onClose }: { task: Task; onClose: () => v
             onEdit={(index, text) => act('POST', `/tasks/${task.id}/edit`, { index, text })} /></div>
           <div className={'composer-box' + (attach.over ? ' drop' : '')} {...attach.handlers}>
             {attach.chips}
-            <textarea ref={chatBox} value={draft} placeholder={running ? tr('Агент работает. Сообщение встанет в очередь') : tr('Обсудить с агентом')} onChange={(e) => setDraft(e.target.value)}
+            <textarea ref={chatBox} value={draft} placeholder={running ? tr('Агент работает. Спросите, как дела, или напишите поручение — оно встанет в очередь') : tr('Обсудить с агентом')} onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), send())} />
             <div className="composer-bar"><MessageSquare size={13} />{attach.button}<span className="grow" /></div>
           </div>

@@ -158,5 +158,8 @@
  "Разговор не найден": "Conversation not found",
  "Вход не завершился": "Sign-in did not finish",
  "Вход не завершился за 10 минут": "Sign-in did not finish in 10 minutes",
- "Файл больше 50 МБ": "The file is over 50 MB"
+ "Файл больше 50 МБ": "The file is over 50 MB",
+ "меньше минуты": "under a minute",
+ "{0} мин": "{0} min",
+ "{0} ч {1} мин": "{0} h {1} min"
 }

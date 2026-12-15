@@ -958,3 +958,7 @@ a.attach-chip { padding-right: 10px; }
 .log-me .msg-files:first-child { margin-top: 0; }
 .log-me .attach-chip { background: rgb(255 255 255 / 0.18); color: #fff; }
 .msg-img img { display: block; max-width: 260px; max-height: 200px; border-radius: 10px; }
+
+/* ответ по ходу работы: агент не прерывался, ответила лёгкая модель по журналу */
+.msg-ai.side { padding-left: 12px; border-left: 2px solid rgb(255 255 255 / 0.14); }
+.side-label { font-size: 11.5px; color: var(--muted); margin-bottom: 2px; }
