@@ -3,9 +3,8 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { claudeBin, logEvent, onLog, readLog, runningCount, startRun, stopAll, stopRun } from './agent.ts'
+import { claudeBin, logEvent, onLog, readLog, runningCount, startRun, stopAll, stopRun, tellRun } from './agent.ts'
 import { chiefBusy, chiefDelete, chiefSend, chiefStop } from './chief.ts'
-import { sideAsk } from './side.ts'
 import { auth, authStatus, cancelLogin, sendCode, startLogin } from './auth.ts'
 import { startPlan } from './planner.ts'
 import { configurePlugin, installPlugin, listPlugins, pluginAsset, pluginRoutes, pluginUi, removePlugin, setPlugin, startPlugins, updatePlugin } from './plugins.ts'
@@ -181,13 +180,14 @@ route('POST', '/api/tasks/:id/run', ({ body, params }) => {
   const agentId = typeof body.agentId === 'string' ? body.agentId : undefined
   if (busyTask(t)) {
     if (!message) throw new HttpError(409, tr('Агент уже работает'))
-    // вопрос по ходу работы получает ответ сразу, поручение встаёт в очередь; агент не прерывается
-    void sideAsk(t, message.slice(0, 20000)).then((answered) => {
-      if (answered) return
-      ;(t.queue ??= []).push(message.slice(0, 20000))
+    // агент работает: сообщение доходит до него на следующем шаге, как в Claude Code. Если он уже заканчивает — очередь.
+    if (!sending.has(t.id) && tellRun(t, message.slice(0, 20000))) {
+      logEvent(t.id, 'user', message.slice(0, 20000))
       touch()
-      if (!busyTask(t)) bus.emit('runDone', t, t.run)
-    })
+      return t
+    }
+    ;(t.queue ??= []).push(message.slice(0, 20000))
+    touch()
     return t
   }
   if (runningCount() >= data.settings.wipLimit)

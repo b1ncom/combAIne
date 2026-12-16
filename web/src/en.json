@@ -439,5 +439,6 @@
  "Приложить файл (можно перетащить или вставить)": "Attach a file (or drag it in, or paste)",
  "По ходу работы": "While it works",
  "смотрю, что делает агент…": "checking what the agent is doing…",
- "Агент работает. Спросите, как дела, или напишите поручение — оно встанет в очередь": "The agent is working. Ask how it is going, or write an instruction: it will be queued"
+ "Агент работает. Спросите, как дела, или напишите поручение — оно встанет в очередь": "The agent is working. Ask how it is going, or write an instruction: it will be queued",
+ "Агент работает. Напишите, он увидит сообщение на следующем шаге": "The agent is working. Write: it will see your message at its next step"
 }

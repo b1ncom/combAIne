@@ -89,14 +89,19 @@ function snapshot() {
   ].join('\n\n')
 }
 
+/** разговоры, чей ответ ещё идёт и принимает новые сообщения */
+const live = new Map<string, (text: string) => boolean>()
 export function chiefSend(text: string, chatId?: string, logged = false) {
   let chat = data.chats.find((c) => c.id === chatId)
   if (!chat) {
     chat = { id: newId(), title: text.replace(/\s+/g, ' ').slice(0, 60), createdAt: Date.now(), updatedAt: Date.now() }
     data.chats.push(chat)
   }
-  // пока агент отвечает, новые сообщения ждут в очереди и уходят, когда он закончит
-  if (procs.has(chat.id)) return ((chat.queue ??= []).push(text.slice(0, 20000)), touch(), chat)
+  // пока агент отвечает, сообщение доходит до него на следующем шаге; если он уже закончил ответ — очередь
+  if (procs.has(chat.id)) {
+    if (!logged && live.get(chat.id)?.(text.slice(0, 20000))) return (logEvent(logId(chat.id), 'user', text.slice(0, 20000)), touch(), chat)
+    return ((chat.queue ??= []).push(text.slice(0, 20000)), touch(), chat)
+  }
   fs.mkdirSync(CWD, { recursive: true })
   const chief = chat
   const id = logId(chat.id)
@@ -112,7 +117,7 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
   const resolved = resolveModel(data.settings.chiefModel || 'sonnet')
   const args = [
     '-p', '--output-format', 'stream-json', '--verbose', '--model', resolved.model,
-    '--permission-prompts', 'none', '--strict-mcp-config', '--append-system-prompt', SYSTEM,
+    '--input-format', 'stream-json', '--permission-prompts', 'none', '--strict-mcp-config', '--append-system-prompt', SYSTEM,
     ...(chief.sessionId ? ['--resume', chief.sessionId] : []),
     '--add-dir', ROOT, '--add-dir', UPLOADS,
     '--allowedTools', `Bash(node ${CLI} *)`, 'Glob', 'Grep', `Read(/${ROOT}/**)`, `Read(/${UPLOADS}/**)`, `Edit(/${ROOT}/**)`, `Write(/${ROOT}/**)`,
@@ -123,7 +128,9 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
   const proc = spawn(claudeBin(), args, { cwd: CWD, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...resolved.env, COMBAINE_PORT: String(process.env.PORT || 4317) } })
   procs.set(chat.id, proc)
   touch()
-  proc.stdin!.end(`<состояние>\n${snapshot()}\n</состояние>\n\n${text}${replyLang()}`)
+  const say = (t: string) => proc.stdin!.write(JSON.stringify({ type: 'user', message: { role: 'user', content: t } }) + '\n')
+  say(`<состояние>\n${snapshot()}\n</состояние>\n\n${text}${replyLang()}`)
+  live.set(chat.id, (t) => (proc.stdin!.writable && !proc.stdin!.writableEnded ? (say(t + replyLang()), true) : false))
 
   let buf = ''
   let stderr = ''
@@ -140,7 +147,8 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
           logEvent(id, 'tool', b.name === 'Bash' ? cmd.split(`node ${CLI} `).join('').slice(0, 160) : String(b.input?.file_path ?? b.input?.pattern ?? cmd).replace(ROOT + '/', '').slice(0, 160), b.name === 'Bash' ? 'API' : b.name)
         }
       }
-    } else if (e.type === 'result' && e.is_error) logEvent(id, 'error', String(e.result || tr('Главный агент завершился с ошибкой')).slice(0, 600))
+    } else if (e.type === 'result') (live.delete(chief.id), proc.stdin!.end())
+    if (e.type === 'result' && e.is_error) logEvent(id, 'error', String(e.result || tr('Главный агент завершился с ошибкой')).slice(0, 600))
   }
   proc.stdout!.setEncoding('utf8').on('data', (d: string) => {
     buf += d
@@ -150,6 +158,7 @@ export function chiefSend(text: string, chatId?: string, logged = false) {
   proc.stderr!.setEncoding('utf8').on('data', (d: string) => (stderr = (stderr + d).slice(-1000)))
   const finish = (err?: string) => {
     if (procs.get(chief.id) !== proc) return
+    live.delete(chief.id)
     procs.delete(chief.id)
     if (buf.trim()) handle(buf)
     if (err || (!answered && stderr.trim())) logEvent(id, 'error', err || stderr.trim())

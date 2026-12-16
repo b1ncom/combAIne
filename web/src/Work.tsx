@@ -151,7 +151,7 @@ export function Work({ state }: { state: State }) {
             {attach.chips}
             <textarea
               value={text}
-              placeholder={isRunning ? tr('Агент работает. Спросите, как дела, или напишите поручение — оно встанет в очередь') : task.pipe?.status === 'waiting' ? tr('Ответить агенту или написать решение') : run?.sessionId ? tr('Ответить агенту') : task.plan?.text ? tr('Ответить на план') : tr('Что сделать (необязательно)')}
+              placeholder={isRunning ? tr('Агент работает. Напишите, он увидит сообщение на следующем шаге') : task.pipe?.status === 'waiting' ? tr('Ответить агенту или написать решение') : run?.sessionId ? tr('Ответить агенту') : task.plan?.text ? tr('Ответить на план') : tr('Что сделать (необязательно)')}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), true) && send()}
             />

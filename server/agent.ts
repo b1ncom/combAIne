@@ -16,6 +16,9 @@ const procs = new Map<string, ChildProcess>()
 const logListeners = new Set<(taskId: string, e: LogEvent) => void>()
 export const onLog = (fn: (taskId: string, e: LogEvent) => void) => (logListeners.add(fn), () => logListeners.delete(fn))
 
+/** запуски, которые ещё принимают сообщения владельца */
+const live = new Map<string, (text: string) => boolean>()
+
 export function claudeBin() {
   if (data.settings.claudePath) return data.settings.claudePath
   const local = path.join(os.homedir(), '.local/bin/claude')
@@ -275,7 +278,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
   const stepHead = opts.step ? `# Твой шаг: ${opts.step.name}\nТы один из шагов пайплайна по этой задаче. Сделай только свой шаг и закончи: что дальше, решит схема по твоему итоговому сообщению. Поэтому в конце ясно напиши, чем закончилось (что сделано, что найдено, что не получилось).\n\n## Задание шага\n${opts.step.prompt.trim() || 'Сделай задачу, описанную ниже.'}\n\n${opts.step.before ? `## Что сделали предыдущие шаги\n${opts.step.before}\n\n` : ''}` : ''
   const prompt = resume ? opts.message! + (access ? `\n\n${access}` : '') : stepHead + (opts.message ? `# Поручение\n${opts.message}\n\nЭто прямое поручение владельца, оно главнее всего остального в этом сообщении. Сделай именно его. Задача, план и справка ниже — контекст, который помогает понять, о чём речь; если они расходятся с поручением, прав владелец. Если выполнить поручение нечем (нет доступа или инструмента), скажи об этом первой строкой ответа и не подменяй его другой работой.\n\n` : '') + firstPrompt(task, !!run.repo, agent) + (task.plan?.text && task.plan.status !== 'drafting' ? `\n\n## План, который ты предложил\nЭто твой первый ответ по задаче: ты изучил источник и код и предложил такой план. Владелец его прочитал.${opts.message ? ' Его поручение выше — это ответ на план: если оно что-то в нём меняет или сужает, делай так, как сказал владелец.' : ' Возражений не было: работай по нему.'} Если по ходу план оказался неверным, остановись и объясни.\n${task.plan.text}` : '') + (testRule ? `\n\n${testRule}` : '') + `\n\n${statePrompt(task.id)}` + (access ? `\n\n${access}` : '') + (pack ? `\n\n${pack}` : '')
   const args = [
-    '-p', '--output-format', 'stream-json', '--verbose', '--model', resolved.model,
+    '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--model', resolved.model,
     '--permission-prompts', 'none',
     ...(Object.keys(connectorsOf(agent)).length ? [] : ['--strict-mcp-config']),
     agent.browser ? '--chrome' : '--no-chrome',
@@ -298,7 +301,11 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
 
   const child = spawn(claudeBin(), args, { cwd: run.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...resolved.env } })
   procs.set(task.id, child)
-  child.stdin!.end(prompt + replyLang())
+  // Ввод потоком: пока агент работает, сообщения владельца доходят до него на следующем шаге, как в Claude Code.
+  // Когда агент дал итог, ввод закрывается и процесс завершается.
+  const say = (text: string) => child.stdin!.write(JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n')
+  say(prompt + replyLang())
+  live.set(task.id, (text) => (child.stdin!.writable && !child.stdin!.writableEnded ? (say(text), true) : false))
 
   let buf = ''
   let stderr = ''
@@ -332,6 +339,9 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
       }
     } else if (e.type === 'result') {
       gotResult = true
+      // итог дан: новые сообщения больше не подмешиваются, они пойдут следующим запуском
+      live.delete(task.id)
+      child.stdin!.end()
       run.summary = e.result || ''
       attachLinks(task, run.summary ?? '')
       run.costUsd = prevCost + (e.total_cost_usd ?? 0)
@@ -352,6 +362,7 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
   child.stderr!.setEncoding('utf8').on('data', (d: string) => (stderr = (stderr + d).slice(-2000)))
 
   const finish = (err?: string) => {
+    live.delete(task.id)
     if (!procs.delete(task.id)) return
     if (buf.trim()) handle(buf)
     run.endedAt = Date.now()
@@ -425,6 +436,13 @@ export async function startRun(task: Task, opts: { message?: string; agentId?: s
 }
 
 /** quiet: остановка ради исправленного сообщения, строку «Остановлено» не пишем */
+/** Сообщение владельца в работающий запуск: агент увидит его на следующем шаге, не прерываясь. false — запуск уже не принимает сообщений. */
+export function tellRun(task: Task, text: string) {
+  const say = live.get(task.id)
+  if (!say || task.run?.status !== 'running') return false
+  return say(text + replyLang())
+}
+
 export function stopRun(task: Task, quiet = false) {
   const child = procs.get(task.id)
   if (!child || !task.run) return

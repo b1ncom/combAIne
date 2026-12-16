@@ -197,7 +197,7 @@ export function Log({ task, open, chat, queue, onQueue, onEdit }: {
   // вопросы по ходу работы и ответы на них не входят в ход работы агента: показываем их после текущего шага
   let sides: ReactNode[] = []
   const side = (e: LogEvent, i: number) => sides.push(
-    e.k === 'user' ? one(e, i) : <div key={i} className="msg-ai side"><div className="side-label">{tr('По ходу работы')}</div><div className="log-text"><Md text={e.text} /></div><MsgActions text={e.text} /></div>,
+    e.k === 'user' ? one(e, i) : <div key={i} className="msg-ai aside-answer"><div className="side-label">{tr('По ходу работы')}</div><div className="log-text"><Md text={e.text} /></div><MsgActions text={e.text} /></div>,
   )
   const flushSides = () => (out.push(...sides), (sides = []))
   events.forEach((e, i) => {
